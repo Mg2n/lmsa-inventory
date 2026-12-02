@@ -49,7 +49,7 @@ export default function DailyPage() {
 }
 
 function Daily() {
-  const today = businessToday(); // business day 04:00 -> 04:00
+  const today = businessToday(); // calendar day in store time
   const [day, setDay] = useState(today);
   const [rows, setRows] = useState<DayBranch[] | null>(null);
   const [busy, setBusy] = useState(false);

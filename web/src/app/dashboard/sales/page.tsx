@@ -69,8 +69,8 @@ const docOf = (t: string) => DOC[t] ?? { label: `مستند ${t}`, cls: "bg-sand
 function storeDay(d: Date) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 }
-// business day 04:00 -> 04:00 store time
-const dayStart = (day: string) => `${day}T04:00:00+03:00`;
+// calendar day 00:00 -> 24:00 store time
+const dayStart = (day: string) => `${day}T00:00:00+03:00`;
 function addDays(day: string, n: number) {
   const d = new Date(`${day}T12:00:00+03:00`);
   d.setUTCDate(d.getUTCDate() + n);

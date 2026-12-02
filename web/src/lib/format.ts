@@ -45,8 +45,8 @@ export function feedback(ok = true) {
   } catch {}
 }
 
-/** The shop's business day runs 04:00 -> 04:00 store time (sales after midnight belong to the evening before). */
-export const BUSINESS_DAY_START_HOUR = 4;
+/** The day used by reports: normal calendar day (00:00 -> 24:00) store time. Change the hour here and in private.business_day_start() to shift it. */
+export const BUSINESS_DAY_START_HOUR = 0;
 export function businessToday(): string {
   const d = new Date(Date.now() - BUSINESS_DAY_START_HOUR * 3600_000);
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);

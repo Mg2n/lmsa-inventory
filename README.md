@@ -175,6 +175,9 @@ To do on site (needs the real devices / data):
 
 **Releasing an agent update:** bump `$AgentVersion` in `agent/InventorySync.ps1` → `source ~/venv/bin/activate && python scripts/publish-agent.py` → commit + push. Store PCs update within 6 hours (log: `C:\InventorySync\logs\update-*.log`; the Sync page shows the new version).
 
+- **Arabic AI assistant, local** (decided 2026-12-03): Qwen3-14B via Ollama on the owner's Mac (`assistant/worker.py`, started at login by `assistant/install-mac.sh` as LaunchAgent `com.lmsa.assistant`; Ollama runs as a Homebrew service). The app and the Mac only talk through Supabase (`assistant_ask` → `assistant_claim` → `assistant_call` → `assistant_reply`), so nothing on the Mac is exposed to the internet. The worker signs in as a dedicated `assistant` account that can read nothing by itself: every lookup runs with the asking user's permissions (staff: items/shelves; admins also sales/profit). It never changes data: changes come back as a proposal the user confirms in the chat, and the app performs it under the user's own account. RAG: `assistant/knowledge.md` (help text) and the product catalogue are embedded locally with bge-m3. Secrets live in `assistant/.env` (git-ignored). Answers take ~10–30 s; when the Mac is off the chat shows "غير متصل".
+- **New-items list and product sections** (decided 2026-12-03): Spark Tech stays read-only, so new products are recorded in `new_items` until entered there; sections (رجالي، نسائي، صيفي …) are the store's own tags (`sections`, `product_sections`).
+
 ## TODO (skipped in v1)
 
 - [ ] CSV export of products / movements.

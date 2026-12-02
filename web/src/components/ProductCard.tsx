@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { errorText, supabase } from "@/lib/supabase";
 import { feedback, fmtPrice, fmtQty, normCode } from "@/lib/format";
 import type { Location, Product, ProductLocation } from "@/lib/types";
-import { ArrowLeftRight, Boxes, Camera, MapPin, Pencil, Plus, Warehouse } from "lucide-react";
+import { ArrowLeftRight, Boxes, Camera, MapPin, Pencil, Plus, Tag, Warehouse } from "lucide-react";
 import { Scanner } from "./Scanner";
 import { Sheet, useLocations } from "./ui";
 
@@ -32,6 +32,10 @@ export function ProductCard({
   autoAssign?: boolean;
   onSaved?: (p: Product) => void;
 }) {
+  const [sections, setSections] = useState<string[]>([]);
+  useEffect(() => {
+    supabase.rpc("product_section_names", { p_itmcode: product.itmcode }).then(({ data }) => setSections((data as string[]) ?? []));
+  }, [product.itmcode]);
   const [action, setAction] = useState<Action>(() =>
     autoAssign && product.locations.length === 0 ? { kind: "assign" } : null,
   );
@@ -55,7 +59,11 @@ export function ProductCard({
               <span className="ltr">{b.barcode}</span>
             </span>
           ))}
-          {p.category && <span className="chip bg-sand text-muted">{p.category}</span>}
+          {sections.map((s) => (
+            <span key={s} className="chip bg-clay-soft/90 text-clay-dark">
+              <Tag size={13} /> {s}
+            </span>
+          ))}
           {!p.is_active && <span className="chip bg-amber-soft text-amber">موقوف</span>}
         </div>
       </div>

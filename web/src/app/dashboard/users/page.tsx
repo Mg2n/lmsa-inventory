@@ -41,7 +41,7 @@ function Users() {
       .from("profiles")
       .select("id,email,full_name,role,created_at")
       .order("created_at")
-      .then(({ data }) => setUsers((data as Profile[]) ?? []));
+      .then(({ data }) => setUsers(((data as Profile[]) ?? []).filter((u) => (u.role as string) !== "assistant")));
   }, [reload]);
 
   async function setRole(id: string, role: Role) {

@@ -12,3 +12,8 @@ agent/out/
 
 # video build scratch
 brag-output/work/
+
+# local AI assistant secrets and caches
+assistant/.env
+assistant/cache/
+assistant/logs/

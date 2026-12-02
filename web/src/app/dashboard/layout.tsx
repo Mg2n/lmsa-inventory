@@ -8,6 +8,7 @@ import { RequireStaff, useAuth } from "@/components/AuthProvider";
 import { STALE_MINUTES, SyncBadge, useLastSync } from "@/components/ui";
 import { SCANNER_LINK, visibleNav } from "@/components/nav";
 import { minutesSince } from "@/lib/format";
+import { Assistant } from "@/components/Assistant";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -98,6 +99,8 @@ function Shell({ children }: { children: React.ReactNode }) {
 
         {children}
       </div>
+
+      <Assistant className="bottom-24 left-4 lg:bottom-6 lg:left-6" />
 
       {/* phone tab bar */}
       <nav className="no-print fixed inset-x-3 bottom-3 z-30 grid grid-cols-5 gap-1 rounded-3xl p-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] glass lg:hidden">

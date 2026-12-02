@@ -1,0 +1,132 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { CheckCircle2, PackagePlus, Plus, XCircle } from "lucide-react";
+import { Toast, useToast } from "@/components/ui";
+import { errorText, supabase } from "@/lib/supabase";
+import { fmtQty } from "@/lib/format";
+
+interface NewItem {
+  id: number;
+  name: string;
+  item_type: string | null;
+  color: string | null;
+  size: string | null;
+  qty: number | null;
+  note: string | null;
+  status: "waiting" | "entered" | "cancelled";
+  matched_itmcode: string | null;
+  created_at: string;
+}
+
+const EMPTY = { name: "", type: "", color: "", size: "", qty: "", note: "" };
+
+/** Products waiting to be entered in Spark Tech (the app never writes to Spark Tech). */
+export default function NewItemsPage() {
+  const toast = useToast();
+  const [items, setItems] = useState<NewItem[]>([]);
+  const [tab, setTab] = useState<"waiting" | "done">("waiting");
+  const [form, setForm] = useState(EMPTY);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => {
+    supabase
+      .from("new_items")
+      .select("*")
+      .order("id", { ascending: false })
+      .limit(300)
+      .then(({ data }) => setItems((data as NewItem[]) ?? []));
+  }, []);
+  useEffect(load, [load]);
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    if (!form.name.trim()) return;
+    setBusy(true);
+    const { error } = await supabase.rpc("add_new_item", {
+      p_name: form.name, p_type: form.type || null, p_color: form.color || null, p_size: form.size || null,
+      p_qty: form.qty ? Number(form.qty) : null, p_note: form.note || null,
+    });
+    setBusy(false);
+    if (error) return toast.show(errorText(error), "error");
+    toast.show("أُضيف إلى القائمة");
+    setForm(EMPTY);
+    load();
+  }
+
+  async function setStatus(it: NewItem, status: "entered" | "cancelled" | "waiting") {
+    const code = status === "entered" ? prompt("رقم الصنف في سبارك تك (اختياري)") ?? "" : "";
+    const { error } = await supabase.rpc("set_new_item_status", { p_id: it.id, p_status: status, p_itmcode: code || null });
+    if (error) return toast.show(errorText(error), "error");
+    load();
+  }
+
+  const shown = items.filter((i) => (tab === "waiting" ? i.status === "waiting" : i.status !== "waiting"));
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-[1fr_360px]">
+      <Toast message={toast.message} tone={toast.tone} />
+      <div className="space-y-3">
+        <div className="glass inline-flex gap-1 rounded-2xl p-1 text-sm">
+          {(["waiting", "done"] as const).map((t) => (
+            <button key={t} onClick={() => setTab(t)} className={`rounded-xl px-4 py-2 font-semibold ${tab === t ? "bg-white/90 shadow" : "text-muted"}`}>
+              {t === "waiting" ? `بانتظار الإدخال (${items.filter((i) => i.status === "waiting").length})` : "تم / ملغى"}
+            </button>
+          ))}
+        </div>
+        {shown.length === 0 && <p className="card text-center text-muted">لا توجد أصناف هنا.</p>}
+        {shown.map((it) => (
+          <div key={it.id} className="card flex flex-wrap items-center gap-3 p-4">
+            <div className="icon-tile bg-amber-soft text-amber">
+              <PackagePlus size={20} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="font-bold">{it.name}</div>
+              <div className="flex flex-wrap gap-1.5 text-xs text-muted">
+                {it.item_type && <span className="chip bg-sand">{it.item_type}</span>}
+                {it.color && <span className="chip bg-sand">{it.color}</span>}
+                {it.size && <span className="chip bg-sand">مقاس <b className="ltr">{it.size}</b></span>}
+                {it.qty != null && <span className="chip bg-sand">العدد <b className="ltr">{fmtQty(it.qty)}</b></span>}
+                {it.matched_itmcode && <span className="chip bg-olive-soft text-olive">صنف <b className="ltr">{it.matched_itmcode}</b></span>}
+                <span className="ltr">{new Date(it.created_at).toLocaleString("en-GB", { timeZone: "Asia/Riyadh", dateStyle: "short", timeStyle: "short" })}</span>
+              </div>
+              {it.note && <div className="mt-1 text-sm text-muted">{it.note}</div>}
+            </div>
+            {it.status === "waiting" ? (
+              <div className="flex gap-2">
+                <button className="btn-olive py-2" onClick={() => setStatus(it, "entered")}>
+                  <CheckCircle2 size={16} /> تم إدخاله
+                </button>
+                <button className="btn-soft py-2" onClick={() => setStatus(it, "cancelled")} aria-label="إلغاء">
+                  <XCircle size={16} />
+                </button>
+              </div>
+            ) : (
+              <span className={`chip ${it.status === "entered" ? "bg-olive-soft text-olive" : "bg-sand text-muted"}`}>
+                {it.status === "entered" ? "تم الإدخال في سبارك تك" : "ملغى"}
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <form className="card h-fit space-y-3" onSubmit={add}>
+        <h2 className="flex items-center gap-2 font-bold">
+          <Plus size={18} className="text-clay" /> صنف جديد
+        </h2>
+        <p className="text-sm text-muted">يُسجَّل هنا حتى يدخله الكاشير في سبارك تك، ثم اضغط «تم إدخاله».</p>
+        <input className="input" required placeholder="الاسم" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <div className="grid grid-cols-2 gap-2">
+          <input className="input" placeholder="النوع" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} />
+          <input className="input" placeholder="اللون" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} />
+          <input className="input ltr text-start" placeholder="المقاس" value={form.size} onChange={(e) => setForm({ ...form, size: e.target.value })} />
+          <input className="input ltr text-start" inputMode="numeric" placeholder="العدد" value={form.qty} onChange={(e) => setForm({ ...form, qty: e.target.value.replace(/[^0-9.]/g, "") })} />
+        </div>
+        <input className="input" placeholder="ملاحظة" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
+        <button className="btn-primary w-full" disabled={busy}>
+          <Plus size={18} /> إضافة إلى القائمة
+        </button>
+      </form>
+    </div>
+  );
+}

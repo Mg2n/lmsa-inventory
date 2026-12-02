@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Camera, CircleSlash, Layers, LayoutGrid, LogOut, MapPin, ScanLine } from "lucide-react";
 import { RequireStaff, useAuth } from "@/components/AuthProvider";
 import { Scanner } from "@/components/Scanner";
+import { Assistant } from "@/components/Assistant";
 import { ProductCard } from "@/components/ProductCard";
 import { ScanInput, SyncBadge, Toast, useLastSync, useLocations, useToast } from "@/components/ui";
 import { errorText, supabase } from "@/lib/supabase";
@@ -85,6 +86,7 @@ function ScanScreen() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col gap-4 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
       <Toast message={toast.message} tone={toast.tone} />
+      <Assistant className="bottom-4 left-4" />
       <header className="glass flex items-center gap-3 rounded-3xl px-4 py-3">
         <div className="icon-tile bg-gradient-to-b from-[#cc7457] to-clay text-white shadow-[0_6px_16px_rgba(194,103,74,0.3)]">
           <ScanLine size={20} />

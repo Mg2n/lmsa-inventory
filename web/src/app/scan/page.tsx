@@ -6,6 +6,7 @@ import { Camera, CircleSlash, Layers, LayoutGrid, LogOut, MapPin, ScanLine } fro
 import { RequireStaff, useAuth } from "@/components/AuthProvider";
 import { Scanner } from "@/components/Scanner";
 import { Assistant } from "@/components/Assistant";
+import { Logo } from "@/components/Logo";
 import { ProductCard } from "@/components/ProductCard";
 import { ScanInput, SyncBadge, Toast, useLastSync, useLocations, useToast } from "@/components/ui";
 import { errorText, supabase } from "@/lib/supabase";
@@ -88,10 +89,10 @@ function ScanScreen() {
       <Toast message={toast.message} tone={toast.tone} />
       <Assistant className="bottom-4 left-4" />
       <header className="glass flex items-center gap-3 rounded-3xl px-4 py-3">
-        <div className="icon-tile bg-gradient-to-b from-[#cc7457] to-clay text-white shadow-[0_6px_16px_rgba(194,103,74,0.3)]">
-          <ScanLine size={20} />
-        </div>
-        <h1 className="text-lg font-bold">ماسح المخزون</h1>
+        <Logo className="h-8 w-auto text-ink" />
+        <h1 className="flex items-center gap-1 text-base font-semibold text-muted">
+          <ScanLine size={17} /> الماسح
+        </h1>
         <div className="ms-auto">
           <SyncBadge sync={sync} />
         </div>

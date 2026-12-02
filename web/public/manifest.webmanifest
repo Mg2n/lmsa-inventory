@@ -1,6 +1,6 @@
 {
-  "name": "ماسح المخزون",
-  "short_name": "المخزون",
+  "name": "LMSA · ماسح المخزون",
+  "short_name": "LMSA",
   "description": "امسح باركود المنتج لمعرفة الكمية ومكان التخزين",
   "lang": "ar",
   "dir": "rtl",

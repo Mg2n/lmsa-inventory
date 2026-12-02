@@ -12,11 +12,11 @@ const arabic = IBM_Plex_Sans_Arabic({
 });
 
 export const metadata: Metadata = {
-  title: "ماسح المخزون",
+  title: "LMSA · ماسح المخزون",
   description: "ماسح المخزون ومواقع التخزين",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "مخزون", statusBarStyle: "default" },
-  icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
+  icons: { icon: [{ url: "/icons/favicon-48.png", sizes: "48x48" }, { url: "/icons/icon-192.png", sizes: "192x192" }], apple: "/icons/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {

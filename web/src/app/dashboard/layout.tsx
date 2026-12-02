@@ -9,6 +9,7 @@ import { STALE_MINUTES, SyncBadge, useLastSync } from "@/components/ui";
 import { SCANNER_LINK, visibleNav } from "@/components/nav";
 import { minutesSince } from "@/lib/format";
 import { Assistant } from "@/components/Assistant";
+import { Logo } from "@/components/Logo";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -35,14 +36,9 @@ function Shell({ children }: { children: React.ReactNode }) {
     <div className="mx-auto flex min-h-dvh max-w-[1500px] gap-6 p-3 pb-28 sm:p-4 sm:pb-28 lg:p-6 lg:pb-6">
       {/* sidebar (PC) */}
       <aside className="no-print sticky top-6 hidden h-[calc(100dvh-3rem)] w-64 shrink-0 flex-col rounded-3xl p-4 glass lg:flex">
-        <div className="mb-6 flex items-center gap-3 px-1">
-          <div className="icon-tile bg-gradient-to-b from-[#cc7457] to-clay text-white shadow-[0_6px_16px_rgba(194,103,74,0.3)]">
-            <ScanLine size={20} />
-          </div>
-          <div>
-            <div className="font-bold leading-tight">ماسح المخزون</div>
-            <div className="text-xs text-muted">لوحة التحكم</div>
-          </div>
+        <div className="mb-6 px-2">
+          <Logo className="h-12 w-auto text-ink" />
+          <div className="mt-1.5 text-xs text-muted">ماسح المخزون · لوحة التحكم</div>
         </div>
         <nav className="flex flex-col gap-1">
           {nav.map((n) => {
@@ -83,6 +79,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           </div>
           <h1 className="text-lg font-bold sm:text-xl">{current.label}</h1>
           <div className="ms-auto flex items-center gap-2">
+            <Logo className="h-6 w-auto text-ink lg:hidden" />
             <SyncBadge sync={sync} />
             <Link href={SCANNER_LINK.href} className="grid h-10 w-10 place-items-center rounded-2xl bg-white/60 text-olive lg:hidden" aria-label="الماسح">
               <ScanLine size={20} />

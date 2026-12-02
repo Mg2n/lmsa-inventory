@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Bot, Check, Loader2, MessageCirclePlus, Send, Sparkles, WifiOff, X } from "lucide-react";
 import { errorText, supabase } from "@/lib/supabase";
 import { useLocations } from "./ui";
+import { PhotoPicker, uploadItemPhoto } from "./PhotoPicker";
 
 interface Proposal {
   type: "assign_location" | "move_location" | "set_location_qty" | "review_day" | "add_new_item" | "set_sections";
@@ -73,6 +74,7 @@ export function Assistant({ className = "" }: { className?: string }) {
   const [online, setOnline] = useState<boolean | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<Record<number, File | null>>({});
   const { locations } = useLocations();
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -149,9 +151,24 @@ export function Assistant({ className = "" }: { className?: string }) {
     } else if (p.type === "review_day") {
       ({ error } = await supabase.rpc("set_day_review", { p_brnid: "1", p_whsno: p.whsno, p_day: p.day, p_reviewed: true, p_note: p.note ?? null }));
     } else if (p.type === "add_new_item") {
-      ({ error } = await supabase.rpc("add_new_item", {
-        p_name: p.name, p_type: p.item_type ?? null, p_color: p.color ?? null, p_size: p.size ?? null, p_qty: p.qty ?? null, p_note: p.note ?? null,
-      }));
+      const file = photos[m.id];
+      if (!file) error = { message: "صورة الصنف مطلوبة" };
+      else {
+        try {
+          const path = await uploadItemPhoto(file);
+          ({ error } = await supabase.rpc("add_new_item", {
+            p_name: p.name, p_photo_path: path, p_type: p.item_type ?? null, p_color: p.color ?? null, p_size: p.size ?? null,
+            p_qty: p.qty ?? null, p_note: p.note ?? null,
+          }));
+        } catch (e) {
+          error = { message: errorText(e) };
+        }
+      }
+      if (error && !file) {
+        setErr(error.message);
+        setBusy(null);
+        return; // keep the card open so they can add the photo
+      }
     } else if (p.type === "set_sections") {
       ({ error } = await supabase.rpc("set_product_sections", { p_itmcode: p.itmcode, p_sections: p.sections ?? [] }));
     }
@@ -246,9 +263,18 @@ export function Assistant({ className = "" }: { className?: string }) {
                       <div className="rounded-3xl border border-clay/30 bg-clay-soft/70 p-3">
                         <div className="mb-2 text-sm font-semibold text-clay-dark">تعديل مقترح</div>
                         <div className="text-sm">{m.proposal.summary}</div>
+                        {m.proposal_status === "proposed" && m.proposal.type === "add_new_item" && (
+                          <div className="mt-3">
+                            <PhotoPicker compact file={photos[m.id] ?? null} onChange={(f) => setPhotos((x) => ({ ...x, [m.id]: f }))} />
+                          </div>
+                        )}
                         {m.proposal_status === "proposed" ? (
                           <div className="mt-3 grid grid-cols-2 gap-2">
-                            <button className="btn-primary py-2" disabled={busy === m.id} onClick={() => confirm(m)}>
+                            <button
+                              className="btn-primary py-2"
+                              disabled={busy === m.id || (m.proposal.type === "add_new_item" && !photos[m.id])}
+                              onClick={() => confirm(m)}
+                            >
                               {busy === m.id ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} تأكيد
                             </button>
                             <button className="btn-soft py-2" disabled={busy === m.id} onClick={() => cancel(m)}>

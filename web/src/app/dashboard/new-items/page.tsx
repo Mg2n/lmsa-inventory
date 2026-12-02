@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, PackagePlus, Plus, XCircle } from "lucide-react";
 import { Toast, useToast } from "@/components/ui";
 import { errorText, supabase } from "@/lib/supabase";
+import { PhotoPicker, photoUrls, uploadItemPhoto } from "@/components/PhotoPicker";
 import { fmtQty } from "@/lib/format";
 
 interface NewItem {
@@ -16,6 +17,7 @@ interface NewItem {
   note: string | null;
   status: "waiting" | "entered" | "cancelled";
   matched_itmcode: string | null;
+  photo_path: string;
   created_at: string;
 }
 
@@ -28,6 +30,8 @@ export default function NewItemsPage() {
   const [tab, setTab] = useState<"waiting" | "done">("waiting");
   const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [urls, setUrls] = useState<Record<string, string>>({});
 
   const load = useCallback(() => {
     supabase
@@ -35,22 +39,34 @@ export default function NewItemsPage() {
       .select("*")
       .order("id", { ascending: false })
       .limit(300)
-      .then(({ data }) => setItems((data as NewItem[]) ?? []));
+      .then(async ({ data }) => {
+        const list = (data as NewItem[]) ?? [];
+        setItems(list);
+        setUrls(await photoUrls(list.map((i) => i.photo_path)));
+      });
   }, []);
   useEffect(load, [load]);
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
     if (!form.name.trim()) return;
+    if (!photo) return toast.show("صورة الصنف مطلوبة", "error");
     setBusy(true);
-    const { error } = await supabase.rpc("add_new_item", {
-      p_name: form.name, p_type: form.type || null, p_color: form.color || null, p_size: form.size || null,
-      p_qty: form.qty ? Number(form.qty) : null, p_note: form.note || null,
-    });
+    try {
+      const path = await uploadItemPhoto(photo);
+      const { error } = await supabase.rpc("add_new_item", {
+        p_name: form.name, p_photo_path: path, p_type: form.type || null, p_color: form.color || null, p_size: form.size || null,
+        p_qty: form.qty ? Number(form.qty) : null, p_note: form.note || null,
+      });
+      if (error) throw error;
+    } catch (err) {
+      setBusy(false);
+      return toast.show(errorText(err), "error");
+    }
     setBusy(false);
-    if (error) return toast.show(errorText(error), "error");
     toast.show("أُضيف إلى القائمة");
     setForm(EMPTY);
+    setPhoto(null);
     load();
   }
 
@@ -77,9 +93,16 @@ export default function NewItemsPage() {
         {shown.length === 0 && <p className="card text-center text-muted">لا توجد أصناف هنا.</p>}
         {shown.map((it) => (
           <div key={it.id} className="card flex flex-wrap items-center gap-3 p-4">
-            <div className="icon-tile bg-amber-soft text-amber">
-              <PackagePlus size={20} />
-            </div>
+            {urls[it.photo_path] ? (
+              <a href={urls[it.photo_path]} target="_blank" rel="noreferrer" className="shrink-0">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={urls[it.photo_path]} alt={it.name} className="h-16 w-16 rounded-2xl object-cover shadow-sm" />
+              </a>
+            ) : (
+              <div className="icon-tile h-16 w-16 bg-amber-soft text-amber">
+                <PackagePlus size={22} />
+              </div>
+            )}
             <div className="min-w-0 flex-1">
               <div className="font-bold">{it.name}</div>
               <div className="flex flex-wrap gap-1.5 text-xs text-muted">
@@ -115,6 +138,7 @@ export default function NewItemsPage() {
           <Plus size={18} className="text-clay" /> صنف جديد
         </h2>
         <p className="text-sm text-muted">يُسجَّل هنا حتى يدخله الكاشير في سبارك تك، ثم اضغط «تم إدخاله».</p>
+        <PhotoPicker file={photo} onChange={setPhoto} />
         <input className="input" required placeholder="الاسم" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         <div className="grid grid-cols-2 gap-2">
           <input className="input" placeholder="النوع" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} />
@@ -123,8 +147,8 @@ export default function NewItemsPage() {
           <input className="input ltr text-start" inputMode="numeric" placeholder="العدد" value={form.qty} onChange={(e) => setForm({ ...form, qty: e.target.value.replace(/[^0-9.]/g, "") })} />
         </div>
         <input className="input" placeholder="ملاحظة" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
-        <button className="btn-primary w-full" disabled={busy}>
-          <Plus size={18} /> إضافة إلى القائمة
+        <button className="btn-primary w-full" disabled={busy || !photo}>
+          <Plus size={18} /> {busy ? "جارٍ الرفع…" : "إضافة إلى القائمة"}
         </button>
       </form>
     </div>

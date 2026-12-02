@@ -304,7 +304,10 @@ def run_tool(msg: dict, name: str, args: dict, state: dict) -> object:
             if isinstance(p.get(k), str):
                 p[k] = p[k].strip().upper()
         state["proposal"] = p
-        return {"ok": True, "note": "سيظهر للمستخدم زر تأكيد. لا تقل إن التغيير تم؛ قل إنه بانتظار التأكيد."}
+        note = "سيظهر للمستخدم زر تأكيد. لا تقل إن التغيير تم؛ قل إنه بانتظار التأكيد."
+        if t == "add_new_item":
+            note += " أخبره أيضاً أن صورة الصنف مطلوبة وسيُطلب منه تصويره في بطاقة التأكيد."
+        return {"ok": True, "note": note}
     return {"error": f"unknown tool {name}"}
 
 

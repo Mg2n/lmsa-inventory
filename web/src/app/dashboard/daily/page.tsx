@@ -6,7 +6,7 @@ import { CheckCircle2, ChevronLeft, ChevronRight, Clock, Package, Receipt, Rotat
 import { RequireStaff } from "@/components/AuthProvider";
 import { Toast, useToast } from "@/components/ui";
 import { errorText, supabase } from "@/lib/supabase";
-import { fmtPrice, fmtQty } from "@/lib/format";
+import { businessToday, fmtPrice, fmtQty } from "@/lib/format";
 
 interface DayBranch {
   brnid: string;
@@ -49,7 +49,7 @@ export default function DailyPage() {
 }
 
 function Daily() {
-  const today = storeDay(new Date());
+  const today = businessToday(); // business day 04:00 -> 04:00
   const [day, setDay] = useState(today);
   const [rows, setRows] = useState<DayBranch[] | null>(null);
   const [busy, setBusy] = useState(false);

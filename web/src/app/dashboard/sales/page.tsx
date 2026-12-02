@@ -5,7 +5,7 @@ import { Package, Receipt, ShoppingBag, TrendingUp, Undo2, Wallet, type LucideIc
 import { RequireStaff } from "@/components/AuthProvider";
 import { ScanInput } from "@/components/ui";
 import { errorText, supabase } from "@/lib/supabase";
-import { fmtPrice, fmtQty } from "@/lib/format";
+import { businessToday, fmtPrice, fmtQty } from "@/lib/format";
 import type { LookupResult } from "@/lib/types";
 
 interface SaleLine {
@@ -69,7 +69,8 @@ const docOf = (t: string) => DOC[t] ?? { label: `مستند ${t}`, cls: "bg-sand
 function storeDay(d: Date) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 }
-const dayStart = (day: string) => `${day}T00:00:00+03:00`;
+// business day 04:00 -> 04:00 store time
+const dayStart = (day: string) => `${day}T04:00:00+03:00`;
 function addDays(day: string, n: number) {
   const d = new Date(`${day}T12:00:00+03:00`);
   d.setUTCDate(d.getUTCDate() + n);
@@ -91,7 +92,7 @@ export default function SalesPage() {
 }
 
 function Sales() {
-  const today = storeDay(new Date());
+  const today = businessToday();
   const [preset, setPreset] = useState<Preset>("today");
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today); // inclusive

@@ -171,8 +171,8 @@ export function Assistant({ className = "" }: { className?: string }) {
       <button
         onClick={() => setOpen(true)}
         className={`no-print fixed z-30 grid h-14 w-14 place-items-center rounded-full bg-gradient-to-b from-[#cc7457] to-clay text-white shadow-[0_10px_28px_rgba(194,103,74,0.4)] transition hover:scale-105 ${className}`}
-        aria-label="المساعد الذكي"
-        title="المساعد الذكي"
+        aria-label="LmsaAI"
+        title="LmsaAI"
       >
         <Sparkles size={24} />
       </button>
@@ -188,7 +188,7 @@ export function Assistant({ className = "" }: { className?: string }) {
                 <Bot size={20} />
               </div>
               <div className="min-w-0">
-                <div className="font-bold">المساعد الذكي</div>
+                <div className="font-bold ltr text-start">LmsaAI</div>
                 <div className={`flex items-center gap-1 text-xs ${online === false ? "text-danger" : "text-muted"}`}>
                   {online === false ? (
                     <>
@@ -221,6 +221,7 @@ export function Assistant({ className = "" }: { className?: string }) {
               {msgs.length === 0 && (
                 <div className="space-y-3 pt-6 text-center">
                   <Sparkles size={34} className="mx-auto text-clay" />
+                  <div className="ltr text-xl font-bold">LmsaAI</div>
                   <p className="text-muted">اسأل عن صنف، باركود، رف، مبيعات اليوم… أو اطلب تعديلاً وسأجهّزه لك لتؤكده.</p>
                   <div className="flex flex-wrap justify-center gap-2">
                     {SUGGEST.map((s) => (

@@ -44,3 +44,10 @@ export function feedback(ok = true) {
     o.stop(audio.currentTime + (ok ? 0.09 : 0.25));
   } catch {}
 }
+
+/** The shop's business day runs 04:00 -> 04:00 store time (sales after midnight belong to the evening before). */
+export const BUSINESS_DAY_START_HOUR = 4;
+export function businessToday(): string {
+  const d = new Date(Date.now() - BUSINESS_DAY_START_HOUR * 3600_000);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}

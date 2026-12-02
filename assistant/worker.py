@@ -308,7 +308,8 @@ def run_tool(msg: dict, name: str, args: dict, state: dict) -> object:
     return {"error": f"unknown tool {name}"}
 
 
-FIXED_PROMPT = """أنت "مساعد المخزون" لمحل ملابس، تتحدث العربية بلهجة مهذبة وواضحة وباختصار.
+FIXED_PROMPT = """أنت LmsaAI، مساعد المخزون والمبيعات لمحل ملابس، تتحدث العربية بلهجة مهذبة وواضحة وباختصار.
+اليوم التجاري للمحل يبدأ الساعة 4 فجراً وينتهي 4 فجر اليوم التالي، فالمبيعات بعد منتصف الليل تُحسب لليوم السابق؛ عند السؤال عن "اليوم" أو "أمس" استخدم التاريخ التجاري المذكور في معلومات الجلسة.
 
 كيف تعمل:
 - اعمل خطوة بخطوة: استدعِ أداة، اقرأ نتيجتها، ثم قرر الخطوة التالية. لا تستخدم أبداً قيماً مؤقتة أو متخيلة مثل "itmcode_from_search"؛ استخدم فقط رقم الصنف الحقيقي الذي ظهر في نتيجة سابقة.
@@ -332,13 +333,14 @@ FIXED_PROMPT = """أنت "مساعد المخزون" لمحل ملابس، تت�
 
 def session_prompt(msg: dict) -> str:
     now = dt.datetime.now(TZ)
+    bday = (now - dt.timedelta(hours=4)).date()   # business day starts at 04:00
     req = msg["requester"]
     admin = req["role"] == "admin"
     hits = HELP.search(msg["text"], 2)
     context = "\n\n".join(it["text"] for s, it in hits if s > 0.3)
-    yday = (now - dt.timedelta(days=1)).strftime("%Y-%m-%d")
+    yday = (bday - dt.timedelta(days=1)).strftime("%Y-%m-%d")
     who = "مدير (صلاحية كاملة)" if admin else "موظف"
-    return (f"[معلومات الجلسة: اليوم {now:%Y-%m-%d}، أمس {yday}، الساعة {now:%H:%M} بتوقيت الرياض. "
+    return (f"[معلومات الجلسة: اليوم التجاري {bday:%Y-%m-%d}، أمس التجاري {yday}، الآن {now:%Y-%m-%d %H:%M} بتوقيت الرياض. "
             f"السائل: {req['name']} — {who}.]\n[من دليل النظام: {context}]")
 
 

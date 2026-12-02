@@ -37,7 +37,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
 
-$AgentVersion = '1.3.1'
+$AgentVersion = '1.3.2'
 # Windows PowerShell 5.1: $PSScriptRoot is empty inside param() defaults, so resolve here
 $Root = $PSScriptRoot
 if (-not $Root) { $Root = Split-Path -Parent $MyInvocation.MyCommand.Path }
@@ -71,11 +71,14 @@ $Tables = [ordered]@{
                     Columns = @('BRNID', 'GLTYPE', 'VOUNO', 'WHSNO', 'VOUDATE', 'SELLERNO', 'USERNO', 'POSNO', 'SHIFTNO', 'SHIFTID',
                                 'INVQTY', 'INVTOTAL', 'DISCTOTAL', 'TAXTOTAL', 'INVNETAMT', 'ACTIVATE');
                     Optional = @('INVCOSTAMT');   # cost, read only once SQL Server grants it (profit)
-                    Where = 'GLTYPE IN (SELECT DISTINCT GLTYPE FROM ITMSALES WITH (NOLOCK))' }
+                    Where = 'GLTYPE IN (SELECT DISTINCT GLTYPE FROM ITMSALES WITH (NOLOCK))';
+                    # between full syncs only recent bills are read (light on the old PC)
+                    Recent = 'VOUDATE >= DATEADD(day, -3, GETDATE())' }
     sales_lines = @{ Source = 'ITMSALES';  Key = @('BRNID', 'GLTYPE', 'VOUNO', 'INVSERIAL');
                     Columns = @('BRNID', 'GLTYPE', 'VOUNO', 'INVSERIAL', 'WHSNO', 'ITMCODE', 'UNITCODE', 'UFACT', 'SALEQTY',
                                 'UNITPRICE', 'DISCAMT', 'TAXAMT', 'ITMTOTAL');
-                    Optional = @('TOTALCOST') }
+                    Optional = @('TOTALCOST');
+                    Recent = 'EXISTS (SELECT 1 FROM GLVOUHEAD WITH (NOLOCK) WHERE GLVOUHEAD.BRNID = ITMSALES.BRNID AND GLVOUHEAD.GLTYPE = ITMSALES.GLTYPE AND GLVOUHEAD.VOUNO = ITMSALES.VOUNO AND GLVOUHEAD.VOUDATE >= DATEADD(day, -3, GETDATE()))' }
 }
 $AllowedSourceTables = @('ITEMES', 'ITMUNIT', 'ITEMSMASTER', 'WAREHOUSES', 'ITMSALES', 'GLVOUHEAD')
 # columns whose raw value matters (leading/trailing spaces are data-quality signals)
@@ -217,6 +220,12 @@ public static class InvSyncFast {
         return list;
     }
 
+    // windowed reads: newer rows overwrite, older rows stay
+    public static Dictionary<string, string> MergeInto(Dictionary<string, string> old, Dictionary<string, string> current) {
+        foreach (var kv in current) old[kv.Key] = kv.Value;
+        return old;
+    }
+
     public static List<string> DeletedKeys(Dictionary<string, string> current, Dictionary<string, string> old) {
         var list = new List<string>();
         foreach (var k in old.Keys) if (!current.ContainsKey(k)) list.Add(k);
@@ -226,7 +235,7 @@ public static class InvSyncFast {
     // table name -> (key -> row JSON)
     public static Dictionary<string, Dictionary<string, string>> LoadSnapshot(string path) {
         var tables = new Dictionary<string, Dictionary<string, string>>();
-        foreach (string line in File.ReadAllLines(path, Encoding.UTF8)) {
+        foreach (string line in File.ReadLines(path, Encoding.UTF8)) {   // streamed: less memory
             string[] parts = line.Split(new[] { '\t' }, 3);
             if (parts.Length != 3) continue;
             Dictionary<string, string> rows;
@@ -284,13 +293,16 @@ function Format-Row($Columns, $Values) { return [InvSyncFast]::FormatRow([string
 # ---------------------------------------------------------------------------
 # Readers. Each returns Dictionary[key -> row JSON] for one table.
 # ---------------------------------------------------------------------------
-function Get-SelectSql($Def) {
+function Get-SelectSql($Def, [bool]$Recent = $false) {
     if ($Def.ContainsKey('Sum')) {
         $cols = foreach ($c in $Def.Columns) { if ($Def.Sum -contains $c) { "SUM($c) AS $c" } else { $c } }
         return 'SELECT {0} FROM {1} WITH (NOLOCK) GROUP BY {2}' -f ($cols -join ', '), $Def.Source, ($Def.Key -join ', ')
     }
     $sql = 'SELECT {0} FROM {1} WITH (NOLOCK)' -f ($Def.Columns -join ', '), $Def.Source
-    if ($Def.ContainsKey('Where')) { $sql += ' WHERE ' + $Def.Where }
+    $where = @()
+    if ($Def.ContainsKey('Where')) { $where += '(' + $Def.Where + ')' }
+    if ($Recent -and $Def.ContainsKey('Recent')) { $where += '(' + $Def.Recent + ')' }
+    if ($where.Count) { $sql += ' WHERE ' + ($where -join ' AND ') }
     return $sql
 }
 
@@ -303,9 +315,9 @@ function Get-FullDef($Def) {
     return $full
 }
 
-function Read-SqlTable($Connection, [string]$Name, $Def, [int]$TimeoutSeconds) {
+function Read-SqlTable($Connection, [string]$Name, $Def, [int]$TimeoutSeconds, [bool]$Recent = $false) {
     if ($Def.ContainsKey('Optional')) {
-        try { return , (Read-SqlTableCore $Connection $Name (Get-FullDef $Def) $TimeoutSeconds) }
+        try { return , (Read-SqlTableCore $Connection $Name (Get-FullDef $Def) $TimeoutSeconds $Recent) }
         catch {
             $sqlEx = $_.Exception
             while ($sqlEx -and $sqlEx -isnot [System.Data.SqlClient.SqlException]) { $sqlEx = $sqlEx.InnerException }
@@ -314,11 +326,11 @@ function Read-SqlTable($Connection, [string]$Name, $Def, [int]$TimeoutSeconds) {
             Write-Log 'INFO' ("{0}: no permission for {1} yet - syncing without it" -f $Name, ($Def.Optional -join ', '))
         }
     }
-    return , (Read-SqlTableCore $Connection $Name $Def $TimeoutSeconds)
+    return , (Read-SqlTableCore $Connection $Name $Def $TimeoutSeconds $Recent)
 }
 
-function Read-SqlTableCore($Connection, [string]$Name, $Def, [int]$TimeoutSeconds) {
-    $sql = Get-SelectSql $Def
+function Read-SqlTableCore($Connection, [string]$Name, $Def, [int]$TimeoutSeconds, [bool]$Recent = $false) {
+    $sql = Get-SelectSql $Def $Recent
     Assert-ReadOnlySql $sql
     $cmd = $Connection.CreateCommand()
     $cmd.CommandText = $sql
@@ -474,6 +486,16 @@ try {
     Write-Log 'INFO' ("InventorySync {0} start (dryRun={1}, source={2})" -f $AgentVersion, [bool]$DryRun, $(if ($SourceJson) { 'fixture' } else { 'sql' }))
     Import-FastCode
 
+    # ---- full or incremental? (decided before reading: incremental runs read only recent bills) ----
+    # Full sync (reads everything; lets the server drop rows deleted in Spark Tech): at night
+    # (03:00-05:59) once 18 h have passed, or at any time once the limit (>= 30 h) has passed.
+    $state = Read-State
+    $ageH = ([datetime]::UtcNow - $state.LastFullUtc).TotalHours
+    $hour = [datetime]::Now.Hour
+    $isFull = [bool]$Full -or ($ageH -ge [Math]::Max($fullHours, 30)) -or ($ageH -ge 18 -and $hour -ge 3 -and $hour -lt 6)
+    $windowed = @{}
+    foreach ($t in $Tables.Keys) { $windowed[$t] = (-not $isFull) -and $Tables[$t].ContainsKey('Recent') }
+
     # ---- read ----
     $current = [ordered]@{}
     if ($SourceJson) {
@@ -510,7 +532,17 @@ try {
             $conn.Open()
             foreach ($t in $Tables.Keys) {
                 Assert-Time "read $t"
-                $current[$t] = Read-SqlTable $conn $t $Tables[$t] $sqlTimeout
+                if ($windowed[$t]) {
+                    try { $current[$t] = Read-SqlTable $conn $t $Tables[$t] $sqlTimeout $true }
+                    catch {
+                        # safety net: if the recent-only query fails on this SQL Server, read everything instead
+                        Write-Log 'WARN' ("{0}: recent-only read failed ({1}) - reading all rows" -f $t, $_.Exception.Message)
+                        $windowed[$t] = $false
+                        $current[$t] = Read-SqlTable $conn $t $Tables[$t] $sqlTimeout $false
+                    }
+                } else {
+                    $current[$t] = Read-SqlTable $conn $t $Tables[$t] $sqlTimeout $false
+                }
             }
         } finally { $conn.Close(); $conn.Dispose() }
     }
@@ -520,20 +552,19 @@ try {
     if ($rowsRead['products'] -eq 0) { throw 'ITEMES returned 0 rows - refusing to sync an empty catalogue.' }
 
     # ---- diff ----
-    $state = Read-State
-    $isFull = [bool]$Full -or ($state.LastFullUtc -lt [datetime]::UtcNow.AddHours(-$fullHours))
     $changes = [ordered]@{}
     foreach ($t in $Tables.Keys) {
         $old = $state.Tables[$t]
         $upserts = [InvSyncFast]::Upserts($current[$t], $old, $isFull)
         $deletes = New-Object System.Collections.Generic.List[string]
-        if (-not $isFull) {
+        # a windowed read only sees recent bills, so it cannot tell what was deleted (the nightly full sync does)
+        if (-not $isFull -and -not $windowed[$t]) {
             foreach ($k in [InvSyncFast]::DeletedKeys($current[$t], $old)) { $deletes.Add((Get-KeyJson $Tables[$t] $k)) }
         }
         $changes[$t] = @{ Upserts = $upserts; Deletes = $deletes }
     }
     $summary = ($changes.Keys | ForEach-Object { '{0}: +{1} -{2}' -f $_, $changes[$_].Upserts.Count, $changes[$_].Deletes.Count }) -join ', '
-    Write-Log 'INFO' ("Mode={0}; changes: {1}" -f $(if ($isFull) { 'FULL' } else { 'incremental' }), $summary)
+    Write-Log 'INFO' ("Mode={0}; changes: {1}" -f $(if ($isFull) { 'FULL' } else { 'incremental (sales: last 3 days)' }), $summary)
 
     $rowsReadJson = '{' + (($rowsRead.Keys | ForEach-Object { '"{0}":{1}' -f $_, $rowsRead[$_] }) -join ',') + '}'
 
@@ -570,7 +601,11 @@ try {
         }
         $fin = Invoke-Ingest $config ('{"action":"finish","run_id":' + $runId + ',"status":"ok","rows_read":' + $rowsReadJson + ',"duration_ms":' + [int]$Clock.Elapsed.TotalMilliseconds + '}')
         $lastFull = $state.LastFullUtc; if ($isFull) { $lastFull = [datetime]::UtcNow }
-        Save-State $current $lastFull
+        $toSave = [ordered]@{}
+        foreach ($t in $current.Keys) {
+            if ($windowed[$t]) { $toSave[$t] = [InvSyncFast]::MergeInto($state.Tables[$t], $current[$t]) } else { $toSave[$t] = $current[$t] }
+        }
+        Save-State $toSave $lastFull
         $purge = ''; if ($fin.purge) { $purge = ' purge=' + ($fin.purge | ConvertTo-Json -Compress) }
         Write-Log 'INFO' ('Run {0} OK in {1:N1}s.{2}' -f $runId, $Clock.Elapsed.TotalSeconds, $purge)
     }

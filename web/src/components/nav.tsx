@@ -1,5 +1,6 @@
 import {
   CalendarCheck,
+  Box,
   ClipboardCheck,
   LayoutGrid,
   PackagePlus,
@@ -26,6 +27,7 @@ export const NAV: NavItem[] = [
   { href: "/dashboard/locations/", label: "المواقع والملصقات", short: "المواقع", icon: MapPin, tab: true },
   { href: "/dashboard/daily/", label: "المراجعة اليومية", short: "اليومية", icon: CalendarCheck, admin: true, tab: true },
   { href: "/dashboard/sales/", label: "سجل المبيعات", short: "المبيعات", icon: Receipt, admin: true, tab: true },
+  { href: "/dashboard/store/", label: "مخطط المحل ثلاثي الأبعاد", short: "المخطط", icon: Box },
   { href: "/dashboard/new-items/", label: "أصناف جديدة", short: "جديدة", icon: PackagePlus },
   { href: "/dashboard/sync/", label: "المزامنة", short: "المزامنة", icon: RefreshCw },
   { href: "/dashboard/check/", label: "مطابقة الكمية", short: "المطابقة", icon: ClipboardCheck },

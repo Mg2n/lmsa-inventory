@@ -17,3 +17,6 @@ brag-output/work/
 assistant/.env
 assistant/cache/
 assistant/logs/
+
+# raw store photos (large, private)
+brand/store-photos/

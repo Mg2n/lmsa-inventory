@@ -46,8 +46,9 @@ const shirtShape = (hood: boolean, long: boolean) => {
   return s;
 };
 
+let LOW = false; // phones: fewer curve segments (same look from shopping distance)
 function extrude(shape: THREE.Shape, depth: number, bevel = 0.012) {
-  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 10 });
+  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: LOW ? 1 : 2, curveSegments: LOW ? 4 : 10 });
   g.translate(0, 0, -depth / 2);
   return g;
 }
@@ -85,12 +86,12 @@ function pantsProfile() {
 }
 
 function hanger() {
-  const hook = new THREE.TorusGeometry(0.035, 0.006, 6, 14, Math.PI * 1.3);
+  const hook = new THREE.TorusGeometry(0.035, 0.006, LOW ? 3 : 6, LOW ? 6 : 14, Math.PI * 1.3);
   hook.rotateZ(Math.PI * 0.85);
   hook.translate(0, 0.06, 0);
-  const bar = new THREE.CylinderGeometry(0.008, 0.008, 0.4, 6);
+  const bar = new THREE.CylinderGeometry(0.008, 0.008, 0.4, LOW ? 3 : 6);
   bar.rotateZ(Math.PI / 2);
-  const l = new THREE.CylinderGeometry(0.008, 0.008, 0.21, 6);
+  const l = new THREE.CylinderGeometry(0.008, 0.008, 0.21, LOW ? 3 : 6);
   l.rotateZ(Math.PI / 2 + 0.42);
   l.translate(-0.1, 0.045, 0);
   const r = l.clone();
@@ -116,7 +117,7 @@ function shoeUpper() {
 }
 
 function capCrown() {
-  const g = new THREE.SphereGeometry(0.5, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+  const g = new THREE.SphereGeometry(0.5, LOW ? 12 : 20, LOW ? 6 : 12, 0, Math.PI * 2, 0, Math.PI / 2);
   g.scale(1, 0.72, 1.08);
   const btn = new THREE.SphereGeometry(0.05, 8, 6);
   btn.translate(0, 0.36, 0);
@@ -127,7 +128,7 @@ function capBrim() {
   const s = new THREE.Shape();
   s.absarc(0, 0, 0.5, Math.PI * 0.05, Math.PI * 0.95, false);
   s.quadraticCurveTo(0, 0.12, 0.5 * Math.cos(Math.PI * 0.05), 0.5 * Math.sin(Math.PI * 0.05));
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 1, curveSegments: 16 });
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: !LOW, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 1, curveSegments: LOW ? 8 : 16 });
   g.rotateX(Math.PI / 2); // flat, pointing forward (+z)
   g.translate(0, 0.03, 0.42); // starts at the front edge of the crown
   return g;
@@ -162,14 +163,15 @@ function fabricMap() {
   return t;
 }
 
-export function makePieces() {
+export function makePieces(low = false) {
+  LOW = low;
   const fabric = fabricMap();
   const cloth = new THREE.MeshStandardMaterial({ map: fabric, roughness: 0.92, metalness: 0 });
   const plastic = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1 });
   const leather = new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.02 });
   const rubber = new THREE.MeshStandardMaterial({ roughness: 0.75 });
   const card = new THREE.MeshStandardMaterial({ roughness: 0.8 });
-  const fold = new RoundedBoxGeometry(1, 1, 1, 2, 0.22);
+  const fold = new RoundedBoxGeometry(1, 1, 1, low ? 1 : 2, 0.22);
 
   const geo: Record<PieceKind, THREE.BufferGeometry> = {
     tee: extrude(shirtShape(false, false), 0.06),
@@ -180,7 +182,7 @@ export function makePieces() {
     hanger: hanger(),
     fold,
     shoeUpper: shoeUpper(),
-    shoeSole: new RoundedBoxGeometry(1, 1, 1, 2, 0.3),
+    shoeSole: new RoundedBoxGeometry(1, 1, 1, low ? 1 : 2, 0.3),
     capCrown: capCrown(),
     capBrim: capBrim(),
     bag: bag(),

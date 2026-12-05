@@ -3,6 +3,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { DECOR, ROOM, SLOTS, SLOT_BY_ID, baseSpots, spotAt, type ItemKind, type Slot, type Spot } from "@/lib/storeLayout";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { makePieces, type PieceKind } from "./pieces";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 /* ------------------------------------------------------------------ helpers */
 const rand = (seed: number) => () => {
@@ -447,6 +448,8 @@ export interface StoreScene {
   walk(dir: WalkDir): void;
   resetView(): void;
   setLabels(on: boolean): void;
+  /** Draw calls / triangles of the last frame (performance checks). */
+  stats(): { calls: number; triangles: number; pixelRatio: number };
   dispose(): void;
 }
 
@@ -461,13 +464,14 @@ export function createStore(
 ): StoreScene {
   const { W, D, H } = ROOM;
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   // shadows and real glass only on bigger screens with a mouse (PCs); phones stay smooth
   const pc = window.matchMedia("(pointer: fine)").matches && window.innerWidth >= 900;
   const shadows = pc;
+  // phones: at most 1.5x pixels (sharp enough, about half the work of 2x/3x screens)
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, pc ? 2 : 1.5));
   renderer.shadowMap.enabled = shadows;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
@@ -556,6 +560,7 @@ export function createStore(
   for (const dx of [-DECOR.door.w / 2, 0, DECOR.door.w / 2]) scene.add(box(0.05, 2.35, 0.08, M.black, dx, 1.17, D / 2));
   const inside = new THREE.Group(); // ceiling + upper front wall, shown in walk mode
   scene.add(inside);
+  inside.userData.keep = true;
   for (const sx of [-1, 1]) inside.add(box(sideW, H - 0.9, 0.12, frontMat, sx * (DECOR.door.w / 2 + sideW / 2), 0.9 + (H - 0.9) / 2, D / 2));
   inside.add(box(DECOR.door.w, H - 2.35, 0.12, frontMat, 0, 2.35 + (H - 2.35) / 2, D / 2));
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.95 }));
@@ -570,6 +575,7 @@ export function createStore(
   const truss = new THREE.MeshStandardMaterial({ color: 0xf1f1f1, roughness: 0.4, metalness: 0.5 });
   const ceiling = new THREE.Group();
   scene.add(ceiling);
+  ceiling.userData.keep = true;
   for (const tx of [-4, 4]) ceiling.add(box(0.035, 0.035, 7, truss, tx, H - 0.25, 0));
   for (const tz of [-3.5, 0, 3.5]) ceiling.add(box(8, 0.035, 0.035, truss, 0, H - 0.25, tz));
   const spot = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xfff2dd, emissiveIntensity: 0.0 });
@@ -677,8 +683,10 @@ export function createStore(
     }
   });
 
+  mergeStatic(scene, shadows);
+
   // products (real colours) and liquid-glass placeholders, rebuilt whenever the items change
-  const pieces = makePieces();
+  const pieces = makePieces(!pc);
   const glass = pc
     ? new THREE.MeshPhysicalMaterial({
         color: 0xffffff, roughness: 0.06, metalness: 0, transmission: 1, thickness: 0.35, ior: 1.4,
@@ -908,6 +916,20 @@ export function createStore(
   resize();
   rebuild();
 
+  // render only while something changes
+  let wakeUntil = 0;
+  let controlsMoving = false;
+  const wake = (ms = 600) => (wakeUntil = Math.max(wakeUntil, performance.now() + ms));
+  controls.addEventListener("start", () => (controlsMoving = true));
+  controls.addEventListener("end", () => {
+    controlsMoving = false;
+    wake(1200); // let damping settle
+  });
+  controls.addEventListener("change", () => wake());
+  for (const ev of ["pointerdown", "pointermove", "wheel", "touchstart"]) renderer.domElement.addEventListener(ev, () => wake(), { passive: true });
+  const ro2 = new ResizeObserver(() => wake());
+  ro2.observe(container);
+
   // loop
   const clock = new THREE.Clock();
   let raf = 0;
@@ -916,6 +938,9 @@ export function createStore(
   const loop = () => {
     raf = requestAnimationFrame(loop);
     const dt = Math.min(clock.getDelta(), 0.05), time = clock.elapsedTime;
+    // nothing moving → skip the frame (phones stay cool and smooth)
+    const busy = tween || fly || highlighted.size > 0 || controlsMoving || performance.now() < wakeUntil;
+    if (!busy) return;
     if (mode === "walk") {
       if (tween) {
         tween.t = Math.min(1, tween.t + dt / tween.dur);
@@ -943,6 +968,8 @@ export function createStore(
       const on = highlighted.has(s.id), sel = selected === s.id, hov = hovered === s.id;
       (slotBoxes[s.id].material as THREE.MeshBasicMaterial).opacity = on ? 0.22 + 0.2 * pulse : sel ? 0.1 : hov ? 0.06 : 0;
       (slotEdges[s.id].material as THREE.LineBasicMaterial).opacity = on ? 0.6 + 0.4 * pulse : sel ? 0.9 : hov ? 0.5 : 0;
+      // invisible tap boxes are still tappable (the raycaster ignores visibility) but cost no drawing
+      slotBoxes[s.id].visible = slotEdges[s.id].visible = on || sel || hov;
     }
     const indoors = camera.position.y < H - 0.2;
     inside.visible = indoors;
@@ -952,7 +979,7 @@ export function createStore(
   };
   loop();
 
-  return {
+  const api: StoreScene = {
     setMapping(map) {
       labels.clear();
       for (const [slot, code] of Object.entries(map)) {
@@ -1008,6 +1035,9 @@ export function createStore(
       labelsOn = on;
       labels.visible = on;
     },
+    stats() {
+      return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, pixelRatio: renderer.getPixelRatio() };
+    },
     dispose() {
       cancelAnimationFrame(raf);
       ro.disconnect();
@@ -1024,8 +1054,48 @@ export function createStore(
         (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach((x) => x.dispose());
       });
       pmrem.dispose();
+      ro2.disconnect();
       renderer.dispose();
       renderer.domElement.remove();
     },
   };
+  // any change from the page redraws the scene
+  for (const k of Object.keys(api) as (keyof StoreScene)[]) {
+    if (k === "dispose" || k === "stats") continue;
+    const f = api[k] as (...a: unknown[]) => unknown;
+    (api as unknown as Record<string, unknown>)[k] = (...a: unknown[]) => {
+      wake(1500);
+      return f.apply(api, a);
+    };
+  }
+  wake(2000);
+  return api;
+}
+
+/** Fixtures never move: bake all plain meshes into one mesh per material (hundreds of draw calls → a few dozen). */
+function mergeStatic(scene: THREE.Scene, shadows: boolean) {
+  scene.updateMatrixWorld(true);
+  const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const remove: THREE.Mesh[] = [];
+  scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || (m as unknown as THREE.InstancedMesh).isInstancedMesh || Array.isArray(m.material)) return;
+    if (m.userData.slotId || m.parent?.userData.keep) return; // tap boxes stay separate
+    const mat = m.material as THREE.Material;
+    if (mat.transparent) return;
+    if (!(m.geometry instanceof THREE.BoxGeometry)) return; // boxes are the bulk; odd shapes stay
+    const g = m.geometry.clone().applyMatrix4(m.matrixWorld);
+    (byMat.get(mat) ?? byMat.set(mat, []).get(mat)!).push(g);
+    remove.push(m);
+  });
+  for (const m of remove) {
+    m.geometry.dispose();
+    m.removeFromParent();
+  }
+  for (const [mat, list] of byMat) {
+    const merged = new THREE.Mesh(mergeGeometries(list)!, mat);
+    list.forEach((g) => g.dispose());
+    merged.castShadow = merged.receiveShadow = shadows;
+    scene.add(merged);
+  }
 }

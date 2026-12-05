@@ -18,20 +18,20 @@ async function compress(file: File): Promise<Blob> {
 }
 
 /** Upload to the private bucket; returns the stored path. */
-export async function uploadItemPhoto(file: File): Promise<string> {
+export async function uploadItemPhoto(file: File, bucket = BUCKET): Promise<string> {
   const blob = await compress(file);
   const id = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}${Math.random().toString(16).slice(2)}`;
   const path = `${new Date().toISOString().slice(0, 7)}/${id}.jpg`;
-  const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false });
+  const { error } = await supabase.storage.from(bucket).upload(path, blob, { contentType: "image/jpeg", upsert: false });
   if (error) throw error;
   return path;
 }
 
 /** Temporary links (1 hour) for private photos. */
-export async function photoUrls(paths: string[]): Promise<Record<string, string>> {
+export async function photoUrls(paths: string[], bucket = BUCKET): Promise<Record<string, string>> {
   const list = paths.filter(Boolean);
   if (!list.length) return {};
-  const { data } = await supabase.storage.from(BUCKET).createSignedUrls(list, 3600);
+  const { data } = await supabase.storage.from(bucket).createSignedUrls(list, 3600);
   const out: Record<string, string> = {};
   for (const d of data ?? []) if (d.path && d.signedUrl) out[d.path] = d.signedUrl;
   return out;
@@ -82,4 +82,39 @@ export function PhotoPicker({ file, onChange, compact = false }: { file: File | 
       )}
     </div>
   );
+}
+
+/**
+ * Main colour of the item in a photo: looks at the middle of the picture, ignores
+ * near-white / grey background pixels when there is enough colour, and averages the
+ * biggest colour group. Returns "#rrggbb".
+ */
+export async function dominantColor(file: Blob): Promise<string> {
+  const bmp = await createImageBitmap(file);
+  const n = 48;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = n;
+  const c = cv.getContext("2d", { willReadFrequently: true })!;
+  const side = Math.min(bmp.width, bmp.height) * 0.6; // centre crop
+  c.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, n, n);
+  const px = c.getImageData(0, 0, n, n).data;
+  const buckets = new Map<number, { r: number; g: number; b: number; n: number; w: number }>();
+  for (let i = 0; i < px.length; i += 4) {
+    const r = px[i], g = px[i + 1], b = px[i + 2];
+    const x = (i / 4) % n, y = Math.floor(i / 4 / n);
+    const centre = 1 - Math.hypot(x - n / 2, y - n / 2) / (n * 0.75); // centre counts more
+    const key = ((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5);
+    const e = buckets.get(key) ?? { r: 0, g: 0, b: 0, n: 0, w: 0 };
+    e.r += r; e.g += g; e.b += b; e.n++; e.w += centre;
+    buckets.set(key, e);
+  }
+  const list = [...buckets.values()].sort((a, b) => b.w - a.w);
+  // skip a bright, colourless background (white table / wall) if something else is big enough
+  const isBg = (e: { r: number; g: number; b: number; n: number }) => {
+    const r = e.r / e.n, g = e.g / e.n, b = e.b / e.n;
+    return Math.min(r, g, b) > 200 && Math.max(r, g, b) - Math.min(r, g, b) < 25;
+  };
+  const best = list.find((e) => !isBg(e) && e.w > list[0].w * 0.35) ?? list[0];
+  const hex = (v: number) => Math.round(v / best.n).toString(16).padStart(2, "0");
+  return `#${hex(best.r)}${hex(best.g)}${hex(best.b)}`;
 }

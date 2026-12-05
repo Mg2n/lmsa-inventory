@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { DECOR, ROOM, SLOTS, type Slot } from "@/lib/storeLayout";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { makePieces, type PieceKind } from "./pieces";
 
 /* ------------------------------------------------------------------ helpers */
 const rand = (seed: number) => () => {
@@ -11,7 +13,11 @@ const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) %
 
 // garment colours seen in the photos: lots of black / grey / navy / cream, some colour accents
 const GARMENT = ["#1c1c1e", "#2b2d31", "#45484e", "#6b6f76", "#9a9ea4", "#d8d4cc", "#efebe3", "#1f2b4d", "#33456b", "#5b6b45", "#7a2c2c", "#8a5a3c", "#c4b49a", "#2e6fb5", "#e0702a", "#556b2f", "#3d3d55"];
-const FOLDED = ["#2a2c30", "#4a4d52", "#7a7e84", "#cfcabf", "#e9e4da", "#3b4a6b", "#8b9a6e", "#b09a7c"];
+const FOLDED = ["#2a2c30", "#4a4d52", "#7a7e84", "#cfcabf", "#e9e4da", "#3b4a6b", "#8b9a6e", "#b09a7c", "#5b7aa6", "#2d3e5c"];
+const PANTS = ["#1e1f22", "#2c2e33", "#4b4e55", "#7d8188", "#c9bfa9", "#5a6544", "#3e5577", "#8a7a63"];
+const SHOE = ["#f4f2ec", "#f4f2ec", "#e9e4d8", "#1b1b1d", "#8f949a", "#c9b79c", "#3d4248", "#b8c4cf", "#6d5a46"];
+const SOLE = ["#fbfaf7", "#fbfaf7", "#efe7d6", "#1b1b1d", "#c79b62"];
+const CAPS = ["#1b1b1d", "#1b1b1d", "#f2efe8", "#c9b79c", "#25304d", "#5b6b45", "#7a2c2c", "#8a8f96", "#b5562b"];
 
 function canvasTexture(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, repeat?: [number, number]) {
   const cv = document.createElement("canvas");
@@ -141,28 +147,24 @@ function labelSprite(text: string, color = "#3b2f2a") {
 
 /* ------------------------------------------------------------------ geometry builders */
 class Builder {
-  boxes: { m: THREE.Matrix4; c: THREE.Color }[] = [];
-  add(group: THREE.Object3D, mesh: THREE.Mesh) {
-    group.add(mesh);
-    return mesh;
-  }
-  /** A coloured box that ends up in one instanced mesh (garments, folded piles, shoes). */
-  piece(parent: THREE.Object3D, x: number, y: number, z: number, sx: number, sy: number, sz: number, color: string, ry = 0) {
-    const o = new THREE.Object3D();
+  items: Partial<Record<PieceKind, { m: THREE.Matrix4; c: THREE.Color }[]>> = {};
+  private o = new THREE.Object3D();
+  /** One realistic piece (garment, shoe, cap …) that ends up in its kind's instanced mesh. */
+  put(kind: PieceKind, parent: THREE.Object3D, x: number, y: number, z: number, sx: number, sy: number, sz: number, color: string | THREE.Color, ry = 0, rx = 0, rz = 0) {
+    const o = this.o;
     o.position.set(x, y, z);
-    o.rotation.y = ry;
+    o.rotation.set(rx, ry, rz);
     o.scale.set(sx, sy, sz);
-    parent.add(o);
-    o.updateWorldMatrix(true, false);
-    this.boxes.push({ m: o.matrixWorld.clone(), c: new THREE.Color(color) });
-    parent.remove(o);
+    o.updateMatrix();
+    const m = new THREE.Matrix4().multiplyMatrices(parent.matrixWorld, o.matrix);
+    (this.items[kind] ??= []).push({ m, c: color instanceof THREE.Color ? color : new THREE.Color(color) });
   }
 }
 
 const M = {
-  black: new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: 0.55, metalness: 0.35 }),
-  slat: new THREE.MeshStandardMaterial({ color: 0x2a2a2c, roughness: 0.7, metalness: 0.2 }),
-  white: new THREE.MeshStandardMaterial({ color: 0xf3f1ec, roughness: 0.6 }),
+  black: new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: 0.5, metalness: 0.45 }),
+  slat: new THREE.MeshStandardMaterial({ color: 0x2a2a2c, roughness: 0.7, metalness: 0.25 }),
+  white: new THREE.MeshStandardMaterial({ color: 0xf3f1ec, roughness: 0.55 }),
   glass: new THREE.MeshStandardMaterial({ color: 0xbfd6e0, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.25 }),
   wood: null as unknown as THREE.MeshStandardMaterial,
 };
@@ -173,6 +175,60 @@ function box(w: number, h: number, d: number, mat: THREE.Material, x = 0, y = 0,
   return m;
 }
 
+const pickC = (r: () => number, list: string[]) => list[Math.floor(r() * list.length)];
+const shade = (hex: string, r: () => number, amt = 0.06) => new THREE.Color(hex).offsetHSL(0, 0, (r() - 0.5) * amt);
+
+/** Pile of folded garments: individual layers, slightly misaligned. */
+function pile(b: Builder, g: THREE.Object3D, r: () => number, x: number, y: number, z: number, w: number, d: number, layers: number, colors = FOLDED) {
+  const base = pickC(r, colors);
+  const mixed = r() < 0.35;
+  for (let k = 0; k < layers; k++) {
+    const t = 0.04 + r() * 0.012;
+    b.put("fold", g, x + (r() - 0.5) * 0.025, y + k * 0.046 + t / 2, z + (r() - 0.5) * 0.02, w, t, d, mixed ? shade(pickC(r, colors), r) : shade(base, r), (r() - 0.5) * 0.06);
+  }
+}
+
+/** Row of garments hanging from a rail, seen side-on, each on its hanger. */
+function hangRow(b: Builder, g: THREE.Object3D, r: () => number, x0: number, x1: number, railY: number, z: number, pants = false) {
+  let x = x0;
+  while (x < x1) {
+    const thick = pants ? 0.035 : 0.025 + r() * 0.035;
+    if (pants) {
+      const h = 0.5 + r() * 0.08;
+      b.put("pants", g, x, railY - 0.06 - h, z, thick * 2, h, 0.34, shade(pickC(r, PANTS), r));
+    } else {
+      const h = 0.62 + r() * 0.16;
+      b.put("hang", g, x, railY - 0.05 - h, z, thick * 2, h, 0.44 + r() * 0.06, shade(pickC(r, GARMENT), r), 0, 0, (r() - 0.5) * 0.04);
+    }
+    b.put("hanger", g, x, railY - 0.055, z, 1, 1, pants ? 0.85 : 1, "#1b1b1b");
+    x += thick + 0.018 + r() * 0.02;
+  }
+}
+
+/** Face-out garment on a hook with its hanger. */
+function faceOut(b: Builder, g: THREE.Object3D, r: () => number, x: number, topY: number, z: number) {
+  const kind = pickC(r, ["hoodie", "hoodie", "tee", "jacket"]) as PieceKind;
+  const h = kind === "hoodie" ? 0.52 : kind === "jacket" ? 0.56 : 0.5;
+  b.put(kind, g, x, topY - h * (kind === "hoodie" ? 1.2 : 1), z, 0.42, h, 1, shade(pickC(r, GARMENT), r));
+  b.put("hanger", g, x, topY - 0.02, z + 0.01, 1, 1, 1.05, "#1b1b1b", Math.PI / 2);
+}
+
+function sneaker(b: Builder, g: THREE.Object3D, x: number, y: number, z: number, ry: number, upper: THREE.Color | string, sole: string) {
+  b.put("shoeSole", g, x, y + 0.012, z, 0.1, 0.028, 0.29, sole, ry);
+  b.put("shoeUpper", g, x, y + 0.024, z, 0.27, 0.27, 0.27, upper, ry);
+}
+
+function cap(b: Builder, g: THREE.Object3D, x: number, y: number, z: number, ry: number, crown: THREE.Color | string, brim: THREE.Color | string, tilt = 0.32) {
+  const s = 0.27;
+  b.put("capCrown", g, x, y + 0.02, z, s, s, s, crown, ry, -tilt);
+  b.put("capBrim", g, x, y + 0.02, z, s, s, s, brim, ry, -tilt);
+  // small logo patch on the front panel, so it reads as a cap from any angle
+  const c = new THREE.Color(crown);
+  const patch = c.getHSL({ h: 0, s: 0, l: 0 }).l > 0.5 ? "#1b1b1d" : "#f2efe8";
+  const o = new THREE.Vector3(0, 0.2, 0.43).multiplyScalar(s).applyEuler(new THREE.Euler(-tilt, ry, 0));
+  b.put("box", g, x + o.x, y + 0.02 + o.y, z + o.z, 0.055, 0.032, 0.006, patch, ry, -tilt - 0.75);
+}
+
 /** Wall rack bay (black slat wall, face-outs on top, hanging rail, folded shelf). Front faces +z. */
 function wallRack(g: THREE.Group, s: Slot, b: Builder) {
   const r = rand(hash(s.id));
@@ -181,48 +237,49 @@ function wallRack(g: THREE.Group, s: Slot, b: Builder) {
   if (Math.abs(Math.abs(s.rot) - Math.PI) > 0.01) g.add(box(w, 2.6, 0.03, M.slat, 0, 1.3, -0.16));
   for (const px of [-w / 2 + 0.02, w / 2 - 0.02]) g.add(box(0.04, 2.7, 0.04, M.black, px, 1.35, -0.12));
   g.add(box(w, 0.03, 0.32, M.black, 0, 2.55, -0.02)); // top shelf
-  for (let i = 0; i < 2; i++) b.piece(g, -w / 4 + i * (w / 2), 2.72, -0.05, 0.3, 0.3, 0.22, GARMENT[Math.floor(r() * 4)]); // bags
-  const faceouts = 3;
-  for (let i = 0; i < faceouts; i++) {
-    const x = -w / 2 + (w / faceouts) * (i + 0.5);
-    b.piece(g, x, 2.02, 0.05, 0.36, 0.5, 0.05, GARMENT[Math.floor(r() * GARMENT.length)]);
-  }
-  g.add(box(w - 0.06, 0.025, 0.025, M.black, 0, 1.38, 0.12)); // hanging rail
-  const n = Math.floor(w / 0.06);
-  for (let i = 0; i < n; i++) {
-    const x = -w / 2 + 0.05 + i * ((w - 0.1) / n);
-    b.piece(g, x, 1.02, 0.12, 0.035, 0.68 + r() * 0.1, 0.4, GARMENT[Math.floor(r() * GARMENT.length)]);
-  }
-  g.add(box(w, 0.03, 0.42, M.black, 0, 0.5, 0.02)); // low shelf
+  for (let i = 0; i < 2; i++) b.put("bag", g, -w / 4 + i * (w / 2), 2.75, -0.03, 0.3, 0.38, 0.17, shade(pickC(r, ["#1c1c1e", "#2b2d31", "#45484e", "#6b6f76", "#c4b49a"]), r), (r() - 0.5) * 0.3);
+  // face-outs on hooks
   for (let i = 0; i < 3; i++) {
     const x = -w / 2 + (w / 3) * (i + 0.5);
-    const hgt = 0.12 + r() * 0.2;
-    b.piece(g, x, 0.52 + hgt / 2, 0.02, w / 3 - 0.06, hgt, 0.34, FOLDED[Math.floor(r() * FOLDED.length)]);
-    const h2 = 0.15 + r() * 0.25;
-    b.piece(g, x, h2 / 2, 0.08, w / 3 - 0.05, h2, 0.36, FOLDED[Math.floor(r() * FOLDED.length)]);
+    g.add(box(0.015, 0.015, 0.22, M.black, x, 2.46, -0.04));
+    faceOut(b, g, r, x, 2.47, 0.08);
+  }
+  // hanging rail
+  g.add(box(w - 0.06, 0.022, 0.022, M.black, 0, 1.42, 0.12));
+  for (const px of [-w / 2 + 0.05, w / 2 - 0.05]) g.add(box(0.02, 0.02, 0.28, M.black, px, 1.42, -0.02));
+  hangRow(b, g, r, -w / 2 + 0.07, w / 2 - 0.07, 1.42, 0.12, r() < 0.3);
+  // folded shelf + floor piles
+  g.add(box(w, 0.03, 0.42, M.black, 0, 0.5, 0.02));
+  for (let i = 0; i < 3; i++) {
+    const x = -w / 2 + (w / 3) * (i + 0.5);
+    pile(b, g, r, x, 0.515, 0.02, w / 3 - 0.08, 0.32, 2 + Math.floor(r() * 5));
+    pile(b, g, r, x, 0, 0.1, w / 3 - 0.06, 0.34, 2 + Math.floor(r() * 6));
   }
 }
 
-/** Black cube grid with shoes (back wall). */
+/** Black cube grid with sneakers (back wall). */
 function shoeWall(g: THREE.Group, s: Slot, b: Builder) {
   const r = rand(hash(s.id));
   const cols = 2, rows = 5, cw = s.w / cols, ch = 0.4, y0 = 0.55;
   g.add(box(s.w, 0.45, 0.6, M.black, 0, 0.225, 0.1)); // base platform
-  for (let c = 0; c <= cols; c++) g.add(box(0.025, rows * ch, 0.32, M.black, -s.w / 2 + c * cw, y0 + (rows * ch) / 2, -0.05));
-  for (let k = 0; k <= rows; k++) g.add(box(s.w, 0.025, 0.32, M.black, 0, y0 + k * ch, -0.05));
-  const shoe = ["#f2f0ea", "#e6e1d6", "#1d1d1f", "#9fa4aa", "#c9b79c", "#3a3d42"];
+  for (let c = 0; c <= cols; c++) g.add(box(0.025, rows * ch, 0.34, M.black, -s.w / 2 + c * cw, y0 + (rows * ch) / 2, -0.05));
+  for (let k = 0; k <= rows; k++) g.add(box(s.w, 0.025, 0.34, M.black, 0, y0 + k * ch, -0.05));
   for (let c = 0; c < cols; c++)
     for (let k = 0; k < rows; k++) {
-      if (r() < 0.12) continue;
-      const x = -s.w / 2 + cw * (c + 0.5), y = y0 + k * ch + 0.07;
-      const col = shoe[Math.floor(r() * shoe.length)];
-      b.piece(g, x - 0.09, y, -0.02, 0.1, 0.1, 0.27, col, 0.1);
-      b.piece(g, x + 0.09, y, -0.02, 0.1, 0.1, 0.27, col, -0.1);
+      if (r() < 0.1) continue;
+      const x = -s.w / 2 + cw * (c + 0.5), y = y0 + k * ch + 0.013;
+      const up = shade(pickC(r, SHOE), r), sole = pickC(r, SOLE);
+      const dir = r() < 0.5 ? -1 : 1; // toe left or right, like the real display
+      sneaker(b, g, x + dir * 0.02, y, -0.1, dir * Math.PI / 2 + (r() - 0.5) * 0.15, up, sole);
+      sneaker(b, g, x - dir * 0.03, y, 0.03, dir * Math.PI / 2 + (r() - 0.5) * 0.15, up, sole);
     }
-  for (let i = 0; i < 4; i++) b.piece(g, -s.w / 2 + 0.2 + i * 0.3, 0.5, 0.25, 0.22, 0.09, 0.3, ["#f2f0ea", "#c9b79c", "#1d1d1f"][i % 3]); // shoes on the platform
+  for (let i = 0; i < 4; i++) {
+    const up = shade(pickC(r, SHOE), r);
+    sneaker(b, g, -s.w / 2 + 0.25 + i * 0.3, 0.45, 0.22, Math.PI / 2 + 0.3, up, pickC(r, SOLE)); // shoes on the platform
+  }
 }
 
-/** Wooden ladder shelf (on the pillars). */
+/** Wooden ladder shelf (on the pillars): shoe boxes, sneakers and caps. */
 function ladder(g: THREE.Group, s: Slot, b: Builder) {
   const r = rand(hash(s.id));
   for (const px of [-s.w / 2, s.w / 2]) {
@@ -232,30 +289,40 @@ function ladder(g: THREE.Group, s: Slot, b: Builder) {
   for (let k = 0; k < 6; k++) {
     const y = 0.25 + k * 0.42;
     g.add(box(s.w, 0.03, 0.3, M.wood, 0, y, 0));
-    for (let i = 0; i < 3; i++) {
-      const col = r() < 0.4 ? "#d8332c" : ["#f2f0ea", "#1d1d1f", "#c9b79c", "#e94f37"][Math.floor(r() * 4)];
-      b.piece(g, -s.w / 2 + 0.16 + i * 0.29, y + 0.07, 0, 0.24, 0.11, 0.26, col);
+    if (k >= 4) {
+      for (let i = 0; i < 3; i++) cap(b, g, -s.w / 2 + 0.17 + i * 0.28, y + 0.02, 0, 0, shade(pickC(r, CAPS), r), pickC(r, CAPS));
+    } else if (k === 3) {
+      for (let i = 0; i < 2; i++) sneaker(b, g, -s.w / 4 + i * (s.w / 2), y + 0.015, 0, Math.PI / 2 + (i ? 0.2 : -0.2), shade(pickC(r, SHOE), r), pickC(r, SOLE));
+    } else {
+      for (let i = 0; i < 3; i++) {
+        const col = pickC(r, ["#c8322b", "#c8322b", "#f1efe9", "#1d1d1f", "#e46b2b"]);
+        const bx = -s.w / 2 + 0.16 + i * 0.29;
+        const hgt = 0.11 + (k === 0 ? 0.02 : 0);
+        b.put("box", g, bx, y + 0.015 + hgt / 2, 0, 0.25, hgt, 0.18, col);
+        b.put("box", g, bx, y + 0.015 + hgt + 0.01, 0, 0.26, 0.02, 0.19, col === "#f1efe9" ? "#1d1d1f" : "#f1efe9");
+      }
     }
   }
 }
 
-/** Wooden crate display table with folded piles. */
+/** Wooden crate display table with piles of folded clothes. */
 function table(g: THREE.Group, s: Slot, b: Builder) {
   const r = rand(hash(s.id));
   const cw = s.w / 2;
   for (const cx of [-cw / 2, cw / 2]) {
     g.add(box(cw - 0.02, 0.78, 0.95, M.wood, cx, 0.39, 0));
-    const brace = box(0.06, 1.05, 0.02, M.wood, cx, 0.39, 0.48);
-    brace.rotation.z = 0.62;
-    g.add(brace);
-    const brace2 = brace.clone();
-    brace2.rotation.z = -0.62;
-    g.add(brace2);
+    for (const zz of [0.48, -0.48]) {
+      const brace = box(0.06, 1.05, 0.02, M.wood, cx, 0.39, zz);
+      brace.rotation.z = 0.62;
+      g.add(brace);
+      const brace2 = brace.clone();
+      brace2.rotation.z = -0.62;
+      g.add(brace2);
+    }
   }
-  for (let i = 0; i < 6; i++) {
-    const x = -s.w / 2 + 0.22 + (i % 3) * ((s.w - 0.44) / 2), z = i < 3 ? -0.22 : 0.22;
-    const h = 0.06 + r() * 0.18;
-    b.piece(g, x, 0.78 + h / 2, z, 0.5, h, 0.36, [...FOLDED, "#2e6fb5", "#e0702a"][Math.floor(r() * 10)], r() * 0.3 - 0.15);
+  for (let i = 0; i < 8; i++) {
+    const x = -s.w / 2 + 0.25 + (i % 4) * ((s.w - 0.5) / 3), z = i < 4 ? -0.22 : 0.22;
+    pile(b, g, r, x, 0.78, z, 0.36, 0.3, 2 + Math.floor(r() * 6), [...FOLDED, "#2e6fb5", "#e0702a", "#3b5998"]);
   }
 }
 
@@ -263,29 +330,30 @@ function table(g: THREE.Group, s: Slot, b: Builder) {
 function rack(g: THREE.Group, s: Slot, b: Builder) {
   const r = rand(hash(s.id));
   for (const px of [-s.w / 2, s.w / 2]) {
-    g.add(box(0.04, 1.65, 0.04, M.black, px, 0.83, 0));
-    g.add(box(0.04, 0.04, 0.6, M.black, px, 0.03, 0));
+    g.add(box(0.04, 1.75, 0.04, M.black, px, 0.88, 0));
+    g.add(box(0.04, 0.04, 0.62, M.black, px, 0.03, 0));
   }
+  const pants = r() < 0.4;
   for (const z of [-0.22, 0.22]) {
-    g.add(box(s.w, 0.025, 0.025, M.black, 0, 1.5, z));
-    const n = Math.floor(s.w / 0.055);
-    for (let i = 0; i < n; i++)
-      b.piece(g, -s.w / 2 + 0.05 + i * ((s.w - 0.1) / n), 1.08, z, 0.035, 0.75 + r() * 0.15, 0.4, GARMENT[Math.floor(r() * GARMENT.length)]);
+    g.add(box(s.w, 0.022, 0.022, M.black, 0, 1.55, z));
+    hangRow(b, g, r, -s.w / 2 + 0.06, s.w / 2 - 0.06, 1.55, z, pants);
   }
-  g.add(box(s.w, 0.03, 0.55, M.black, 0, 1.68, 0));
-  for (let i = 0; i < 3; i++) b.piece(g, -s.w / 3 + i * (s.w / 3), 1.75, 0, 0.4, 0.12, 0.34, FOLDED[Math.floor(r() * FOLDED.length)]);
+  g.add(box(s.w, 0.03, 0.55, M.black, 0, 1.76, 0));
+  for (let i = 0; i < 3; i++) pile(b, g, r, -s.w / 3 + i * (s.w / 3), 1.775, 0, 0.36, 0.3, 2 + Math.floor(r() * 3));
 }
 
 /** Cap shelves on the wall behind the counter. */
-function caps(g: THREE.Group, s: Slot) {
+function caps(g: THREE.Group, s: Slot, b: Builder) {
   const r = rand(hash(s.id));
   for (let k = 0; k < 4; k++) {
     const y = 1.25 + k * 0.33;
-    g.add(box(s.w * (k % 2 ? 0.8 : 1), 0.025, 0.22, M.black, 0, y, -0.05));
-    for (let i = 0; i < 6; i++) {
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: GARMENT[Math.floor(r() * GARMENT.length)], roughness: 0.8 }));
-      cap.position.set(-s.w / 2 + 0.2 + i * ((s.w - 0.4) / 5), y + 0.012, -0.03);
-      g.add(cap);
+    const sw = s.w * (k % 2 ? 0.8 : 1);
+    g.add(box(sw, 0.022, 0.24, M.black, 0, y, -0.04));
+    g.add(box(sw, 0.02, 0.02, M.black, 0, y - 0.03, -0.16));
+    const n = k % 2 ? 4 : 5;
+    for (let i = 0; i < n; i++) {
+      const crown = shade(pickC(r, CAPS), r);
+      cap(b, g, -sw / 2 + 0.17 + i * ((sw - 0.34) / (n - 1)), y + 0.012, -0.09, (r() - 0.5) * 0.25, crown, r() < 0.7 ? crown : pickC(r, CAPS));
     }
   }
 }
@@ -317,7 +385,11 @@ export function createStore(container: HTMLElement, opts: { logoPath: string; lo
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.0;
+  // shadows only on bigger screens with a mouse (PCs); phones stay smooth
+  const shadows = window.matchMedia("(pointer: fine)").matches && window.innerWidth >= 900;
+  renderer.shadowMap.enabled = shadows;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
   renderer.domElement.style.display = "block";
   renderer.domElement.style.touchAction = "none";
@@ -342,10 +414,26 @@ export function createStore(container: HTMLElement, opts: { logoPath: string; lo
 
   M.wood = new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.75 });
 
-  // lights: soft and warm like the store's spotlights
-  scene.add(new THREE.HemisphereLight(0xfff6ea, 0x6d6a66, 1.35));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.1);
-  sun.position.set(4, 10, 6);
+  // lights: soft indoor reflections + warm key light from the ceiling
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = envTex;
+  scene.environmentIntensity = 0.55;
+  scene.add(new THREE.HemisphereLight(0xfff6ea, 0x6d6a66, 0.75));
+  const sun = new THREE.DirectionalLight(0xfff4e6, 1.35);
+  sun.position.set(3, 9, 5);
+  if (shadows) {
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -8;
+    sun.shadow.camera.right = 8;
+    sun.shadow.camera.top = 7;
+    sun.shadow.camera.bottom = -7;
+    sun.shadow.camera.far = 25;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.02;
+    sun.shadow.radius = 4;
+  }
   scene.add(sun);
   const fill = new THREE.DirectionalLight(0xffe8d0, 0.45);
   fill.position.set(-6, 6, -4);
@@ -354,6 +442,7 @@ export function createStore(container: HTMLElement, opts: { logoPath: string; lo
   // room shell: floor, walls (open on the camera side so you can see in), black ceiling frame
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ map: floorTexture(), roughness: 0.85 }));
   floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = shadows;
   scene.add(floor);
   const wallMat = new THREE.MeshStandardMaterial({ color: 0xe9e2d4, roughness: 0.9, side: THREE.DoubleSide });
   const back = new THREE.Mesh(new THREE.PlaneGeometry(W, H), wallMat);
@@ -386,14 +475,16 @@ export function createStore(container: HTMLElement, opts: { logoPath: string; lo
   scene.add(box(0.05, 0.35, D, band, -W / 2 + 0.02, H - 0.17, 0));
   scene.add(box(0.05, 0.35, D, band, W / 2 - 0.02, H - 0.17, 0));
   const truss = new THREE.MeshStandardMaterial({ color: 0xf1f1f1, roughness: 0.4, metalness: 0.5 });
-  for (const tx of [-4, 4]) scene.add(box(0.035, 0.035, 7, truss, tx, H - 0.25, 0));
-  for (const tz of [-3.5, 0, 3.5]) scene.add(box(8, 0.035, 0.035, truss, 0, H - 0.25, tz));
+  const ceiling = new THREE.Group(); // hidden when the camera comes down to shelf level
+  scene.add(ceiling);
+  for (const tx of [-4, 4]) ceiling.add(box(0.035, 0.035, 7, truss, tx, H - 0.25, 0));
+  for (const tz of [-3.5, 0, 3.5]) ceiling.add(box(8, 0.035, 0.035, truss, 0, H - 0.25, tz));
   const spot = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xfff2dd, emissiveIntensity: 0.0 });
   for (let i = 0; i < 10; i++) {
     const t = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.16, 12), spot);
     t.position.set(-3.6 + (i % 5) * 1.8, H - 0.38, i < 5 ? -3.5 : 3.5);
     t.rotation.x = 0.5;
-    scene.add(t);
+    ceiling.add(t);
   }
 
   // pillars
@@ -428,17 +519,34 @@ export function createStore(container: HTMLElement, opts: { logoPath: string; lo
   front.rotation.y = Math.PI;
   scene.add(front);
 
-  // mannequins
-  const skin = new THREE.MeshStandardMaterial({ color: 0xece9e4, roughness: 0.5 });
-  for (const m of DECOR.mannequins) {
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.75, 6, 12), new THREE.MeshStandardMaterial({ color: GARMENT[(m.x * 7) & 7 ? 12 : 7], roughness: 0.8 }));
-    body.position.set(m.x, 1.05, m.z);
-    scene.add(body);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), skin);
-    head.position.set(m.x, 1.68, m.z);
+  // mannequins dressed in a hoodie and trousers
+  const skin = new THREE.MeshStandardMaterial({ color: 0xf0eee9, roughness: 0.35 });
+  const torsoGeo = new THREE.LatheGeometry(
+    [[0.0, 0], [0.16, 0], [0.18, 0.12], [0.17, 0.3], [0.19, 0.48], [0.22, 0.56], [0.2, 0.62], [0.07, 0.66], [0.05, 0.72], [0, 0.72]].map(([x, y]) => new THREE.Vector2(x, y)),
+    24,
+  );
+  torsoGeo.scale(1, 1, 0.62);
+  DECOR.mannequins.forEach((m, i) => {
+    const top = new THREE.Mesh(torsoGeo, new THREE.MeshStandardMaterial({ color: ["#7a2c2c", "#1f2b4d", "#c9b79c"][i % 3], roughness: 0.9 }));
+    top.position.set(m.x, 0.98, m.z);
+    scene.add(top);
+    for (const side of [-1, 1]) {
+      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.5, 4, 10), top.material);
+      arm.position.set(m.x + side * 0.24, 1.32, m.z);
+      arm.rotation.z = side * 0.12;
+      scene.add(arm);
+      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.78, 4, 10), new THREE.MeshStandardMaterial({ color: "#2c2e33", roughness: 0.9 }));
+      leg.position.set(m.x + side * 0.09, 0.52, m.z);
+      scene.add(leg);
+    }
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.105, 20, 16), skin);
+    head.scale.set(1, 1.18, 1);
+    head.position.set(m.x, 1.84, m.z);
     scene.add(head);
-    scene.add(box(0.05, 0.6, 0.05, M.black, m.x, 0.3, m.z));
-  }
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.03, 24), M.black);
+    base.position.set(m.x, 0.015, m.z);
+    scene.add(base);
+  });
 
   // fixtures + their clickable boxes
   const b = new Builder();
@@ -467,13 +575,26 @@ export function createStore(container: HTMLElement, opts: { logoPath: string; lo
     slotCentre[s.id] = hit.getWorldPosition(new THREE.Vector3());
   }
   // all garments / piles / shoes as one instanced mesh (fast on phones)
-  const inst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.88 }), b.boxes.length);
-  b.boxes.forEach((p, i) => {
-    inst.setMatrixAt(i, p.m);
-    inst.setColorAt(i, p.c);
+  // every garment / shoe / cap kind as one instanced mesh (fast on phones)
+  const pieces = makePieces();
+  for (const [kind, list] of Object.entries(b.items) as [PieceKind, { m: THREE.Matrix4; c: THREE.Color }[]][]) {
+    const inst = new THREE.InstancedMesh(pieces.geo[kind], pieces.mat[kind], list.length);
+    list.forEach((p, i) => {
+      inst.setMatrixAt(i, p.m);
+      inst.setColorAt(i, p.c);
+    });
+    inst.instanceMatrix.needsUpdate = true;
+    inst.castShadow = shadows;
+    inst.receiveShadow = shadows;
+    scene.add(inst);
+  }
+  if (shadows) scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && !(m.material as THREE.Material).transparent) {
+      m.castShadow = true;
+      m.receiveShadow = true;
+    }
   });
-  inst.instanceMatrix.needsUpdate = true;
-  scene.add(inst);
 
   // labels with the shelf code above each mapped slot
   const labels = new THREE.Group();
@@ -565,6 +686,7 @@ export function createStore(container: HTMLElement, opts: { logoPath: string; lo
       (slotBoxes[s.id].material as THREE.MeshBasicMaterial).opacity = on ? 0.22 + 0.2 * pulse : sel ? 0.16 : hov ? 0.08 : 0;
       (slotEdges[s.id].material as THREE.LineBasicMaterial).opacity = on ? 0.6 + 0.4 * pulse : sel ? 0.9 : hov ? 0.5 : 0;
     }
+    ceiling.visible = camera.position.y > H + 0.6;
     controls.update();
     renderer.render(scene, camera);
   };

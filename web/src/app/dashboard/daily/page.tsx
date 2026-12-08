@@ -7,6 +7,7 @@ import { RequireStaff } from "@/components/AuthProvider";
 import { Toast, useToast } from "@/components/ui";
 import { errorText, supabase } from "@/lib/supabase";
 import { businessToday, fmtPrice, fmtQty } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 interface DayBranch {
   brnid: string;
@@ -72,7 +73,7 @@ function Daily() {
     const note = reviewed ? prompt("ملاحظة على مراجعة اليوم (اختياري)") ?? "" : "";
     const { error } = await supabase.rpc("set_day_review", { p_brnid: r.brnid, p_whsno: r.whsno, p_day: day, p_reviewed: reviewed, p_note: note });
     if (error) return toast.show(errorText(error), "error");
-    toast.show(reviewed ? "تم تسجيل المراجعة" : "أُلغيت المراجعة");
+    toast.show(reviewed ? t("تم تسجيل المراجعة") : t("أُلغيت المراجعة"));
     load();
   }
 
@@ -85,58 +86,58 @@ function Daily() {
     <div className="space-y-4">
       <Toast message={toast.message} tone={toast.tone} />
       <div className="card flex flex-wrap items-center gap-3">
-        <button className="btn-soft px-3" onClick={() => setDay(addDays(day, -1))} aria-label="اليوم السابق">
-          <ChevronRight size={18} /> السابق
+        <button className="btn-soft px-3" onClick={() => setDay(addDays(day, -1))} aria-label={t("اليوم السابق")}>
+          <ChevronRight size={18} /> {t("السابق")}
         </button>
         <input type="date" className="input ltr w-auto" value={day} max={today} onChange={(e) => e.target.value && setDay(e.target.value)} />
-        <button className="btn-soft" disabled={day >= today} onClick={() => setDay(addDays(day, 1))} aria-label="اليوم التالي">
-          التالي <ChevronLeft size={18} />
+        <button className="btn-soft" disabled={day >= today} onClick={() => setDay(addDays(day, 1))} aria-label={t("اليوم التالي")}>
+          {t("التالي")} <ChevronLeft size={18} />
         </button>
         {day !== today && (
           <button className="btn-soft" onClick={() => setDay(today)}>
-            اليوم
+            {t("اليوم")}
           </button>
         )}
         <div className="ms-auto text-start">
           <div className="font-bold">{dayLabel(day)}</div>
           <div className="text-sm text-muted">
-            صافي اليوم بعد المرتجعات <b className="ltr text-ink">{fmtPrice(total)}</b> · تمت مراجعة {reviewed} من {rows?.length ?? 0}
+            {t("صافي اليوم بعد المرتجعات")} <b className="ltr text-ink">{fmtPrice(total)}</b> {t("· تمت مراجعة")} {reviewed} {t("من")} {rows?.length ?? 0}
           </div>
         </div>
       </div>
 
-      {busy && !rows && <p className="card text-muted">جارٍ التحميل…</p>}
-      {rows && rows.length === 0 && <p className="card text-center text-muted">لا توجد فواتير في هذا اليوم.</p>}
+      {busy && !rows && <p className="card text-muted">{t("جارٍ التحميل…")}</p>}
+      {rows && rows.length === 0 && <p className="card text-center text-muted">{t("لا توجد فواتير في هذا اليوم.")}</p>}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {(rows ?? []).map((r) => (
           <div key={`${r.brnid}|${r.whsno}`} className={`card space-y-3 ${r.review ? "border-olive" : ""}`}>
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="text-lg font-bold">{r.name ?? `مستودع ${r.whsno}`}</div>
+                <div className="text-lg font-bold">{r.name ?? t("مستودع {n}", { n: r.whsno })}</div>
                 <div className="text-sm text-muted">
-                  مستودع <span className="ltr">{r.whsno}</span> · من <span className="ltr">{fmtTime(r.first_at)}</span> إلى{" "}
+                  {t("مستودع")} <span className="ltr">{r.whsno}</span> {t("· من")} <span className="ltr">{fmtTime(r.first_at)}</span> {t("إلى")}{" "}
                   <span className="ltr">{fmtTime(r.last_at)}</span>
                 </div>
               </div>
               {r.review ? (
-                <span className="chip bg-olive-soft/90 text-olive"><CheckCircle2 size={14} /> تمت المراجعة</span>
+                <span className="chip bg-olive-soft/90 text-olive"><CheckCircle2 size={14} /> {t("تمت المراجعة")}</span>
               ) : (
-                <span className="chip bg-amber-soft/90 text-amber"><Clock size={14} /> بانتظار المراجعة</span>
+                <span className="chip bg-amber-soft/90 text-amber"><Clock size={14} /> {t("بانتظار المراجعة")}</span>
               )}
             </div>
 
             <div className="rounded-3xl bg-gradient-to-b from-olive-soft/95 to-olive-soft/60 p-4 text-center">
-              <div className="text-sm text-muted">الصافي بعد المرتجعات (شامل الضريبة)</div>
+              <div className="text-sm text-muted">{t("الصافي بعد المرتجعات (شامل الضريبة)")}</div>
               <div className="ltr text-4xl font-bold text-olive">{fmtPrice(net(r))}</div>
               <div className="mt-1 text-sm text-muted">
-                مبيعات <b className="ltr text-ink">{fmtPrice(r.sales_net)}</b>
-                {" − "}مرتجعات <b className={`ltr ${Number(r.returns_net) ? "text-danger" : "text-ink"}`}>{fmtPrice(r.returns_net)}</b>
+                {t("مبيعات")} <b className="ltr text-ink">{fmtPrice(r.sales_net)}</b>
+                {" − "}{t("مرتجعات")} <b className={`ltr ${Number(r.returns_net) ? "text-danger" : "text-ink"}`}>{fmtPrice(r.returns_net)}</b>
               </div>
             </div>
             {r.profit != null && (
               <div className="flex items-center justify-between rounded-2xl border border-white/70 bg-white/60 px-4 py-2.5">
-                <span className="flex items-center gap-1.5 text-sm font-semibold text-clay-dark"><TrendingUp size={17} /> الربح (قبل الضريبة)</span>
+                <span className="flex items-center gap-1.5 text-sm font-semibold text-clay-dark"><TrendingUp size={17} /> {t("الربح (قبل الضريبة)")}</span>
                 <span className="ltr text-lg font-bold">
                   {fmtPrice(r.profit)}
                   {r.revenue_ex_tax ? <span className="ms-2 text-sm font-semibold text-muted">{Math.round((100 * Number(r.profit)) / Number(r.revenue_ex_tax))}%</span> : null}
@@ -145,42 +146,42 @@ function Daily() {
             )}
             <div className="grid grid-cols-3 gap-2 text-center text-sm">
               <div className="rounded-2xl bg-white/55 p-2">
-                <div className="flex items-center justify-center gap-1 text-muted"><Receipt size={14} /> فواتير</div>
+                <div className="flex items-center justify-center gap-1 text-muted"><Receipt size={14} /> {t("فواتير")}</div>
                 <div className="ltr text-xl font-bold">{fmtQty(r.sales_bills)}</div>
               </div>
               <div className="rounded-2xl bg-white/55 p-2">
-                <div className="flex items-center justify-center gap-1 text-muted"><Package size={14} /> قطع</div>
+                <div className="flex items-center justify-center gap-1 text-muted"><Package size={14} /> {t("قطع")}</div>
                 <div className="ltr text-xl font-bold">{fmtQty(r.qty)}</div>
               </div>
               <div className={`rounded-2xl p-2 ${r.return_bills ? "bg-danger-soft/90" : "bg-white/55"}`}>
-                <div className="flex items-center justify-center gap-1 text-muted"><Undo2 size={14} /> مرتجعات</div>
+                <div className="flex items-center justify-center gap-1 text-muted"><Undo2 size={14} /> {t("مرتجعات")}</div>
                 <div className={`ltr text-xl font-bold ${r.return_bills ? "text-danger" : ""}`}>{fmtQty(r.return_bills)}</div>
               </div>
             </div>
             {(Number(r.discount) > 0 || r.cancelled > 0 || r.return_bills > 0) && (
               <div className="flex flex-wrap gap-2 text-xs">
-                {Number(r.discount) > 0 && <span className="chip bg-sand text-muted">خصومات <b className="ltr">{fmtPrice(r.discount)}</b></span>}
-                {r.return_bills > 0 && <span className="chip bg-danger-soft text-danger">قيمة المرتجعات <b className="ltr">{fmtPrice(r.returns_net)}</b></span>}
-                {r.cancelled > 0 && <span className="chip bg-sand text-muted">ملغاة <b className="ltr">{r.cancelled}</b></span>}
+                {Number(r.discount) > 0 && <span className="chip bg-sand text-muted">{t("خصومات")} <b className="ltr">{fmtPrice(r.discount)}</b></span>}
+                {r.return_bills > 0 && <span className="chip bg-danger-soft text-danger">{t("قيمة المرتجعات")} <b className="ltr">{fmtPrice(r.returns_net)}</b></span>}
+                {r.cancelled > 0 && <span className="chip bg-sand text-muted">{t("ملغاة")} <b className="ltr">{r.cancelled}</b></span>}
               </div>
             )}
             {r.review && (
               <p className="text-xs text-muted">
-                راجعها {r.review.by ?? "—"} · <span className="ltr">{new Date(r.review.at).toLocaleString("en-GB", { timeZone: TZ, dateStyle: "short", timeStyle: "short" })}</span>
+                {t("راجعها")} {r.review.by ?? "—"} · <span className="ltr">{new Date(r.review.at).toLocaleString("en-GB", { timeZone: TZ, dateStyle: "short", timeStyle: "short" })}</span>
                 {r.review.note && <> — {r.review.note}</>}
               </p>
             )}
             <div className="grid grid-cols-2 gap-2">
               <Link href={`/dashboard/sales/?day=${day}&whs=${encodeURIComponent(r.whsno)}`} className="btn-soft">
-                <Receipt size={17} /> كل فواتير اليوم
+                <Receipt size={17} /> {t("كل فواتير اليوم")}
               </Link>
               {r.review ? (
                 <button className="btn-soft" onClick={() => setReviewed(r, false)}>
-                  <RotateCcw size={17} /> إلغاء المراجعة
+                  <RotateCcw size={17} /> {t("إلغاء المراجعة")}
                 </button>
               ) : (
                 <button className="btn-primary" onClick={() => setReviewed(r, true)}>
-                  <CheckCircle2 size={17} /> تمت المراجعة
+                  <CheckCircle2 size={17} /> {t("تمت المراجعة")}
                 </button>
               )}
             </div>

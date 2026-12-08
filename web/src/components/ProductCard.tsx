@@ -7,6 +7,7 @@ import type { Location, Product, ProductLocation } from "@/lib/types";
 import { ArrowLeftRight, Boxes, Camera, MapPin, Pencil, Plus, Tag, Warehouse } from "lucide-react";
 import { Scanner } from "./Scanner";
 import { Sheet, useLocations } from "./ui";
+import { t } from "@/lib/i18n";
 
 type Action =
   | { kind: "assign" }
@@ -52,7 +53,7 @@ export function ProductCard({
         {p.name_en && <p className="ltr text-start text-sm text-muted">{p.name_en}</p>}
         <div className="mt-2 flex flex-wrap gap-2 text-sm">
           <span className="chip bg-sand text-muted">
-            صنف <b className="ltr text-ink">{p.itmcode}</b>
+            {t("صنف")} <b className="ltr text-ink">{p.itmcode}</b>
           </span>
           {p.barcodes.slice(0, 3).map((b) => (
             <span key={b.barcode} className="chip bg-sand text-muted">
@@ -64,34 +65,34 @@ export function ProductCard({
               <Tag size={13} /> {s}
             </span>
           ))}
-          {!p.is_active && <span className="chip bg-amber-soft text-amber">موقوف</span>}
+          {!p.is_active && <span className="chip bg-amber-soft text-amber">{t("موقوف")}</span>}
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
         <div className={`rounded-3xl p-4 text-center ${p.negative_stock ? "bg-danger-soft/90" : "bg-olive-soft/90"}`}>
-          <div className="flex items-center justify-center gap-1 text-sm text-muted"><Warehouse size={15} /> الكمية في سبارك تك</div>
+          <div className="flex items-center justify-center gap-1 text-sm text-muted"><Warehouse size={15} /> {t("الكمية في سبارك تك")}</div>
           <div className={`ltr text-6xl font-bold leading-tight ${p.negative_stock ? "text-danger" : "text-olive"}`}>
             {fmtQty(p.total_qty)}
           </div>
-          {Number(p.reserved_qty) > 0 && <div className="text-sm text-muted">محجوز: {fmtQty(p.reserved_qty)}</div>}
+          {Number(p.reserved_qty) > 0 && <div className="text-sm text-muted">{t("محجوز:")} {fmtQty(p.reserved_qty)}</div>}
         </div>
         <div className={`rounded-3xl p-4 text-center ${p.mismatch ? "bg-amber-soft/90" : "bg-sand/80"}`}>
-          <div className="flex items-center justify-center gap-1 text-sm text-muted"><Boxes size={15} /> في المواقع</div>
+          <div className="flex items-center justify-center gap-1 text-sm text-muted"><Boxes size={15} /> {t("في المواقع")}</div>
           <div className={`ltr text-6xl font-bold leading-tight ${p.mismatch ? "text-amber" : "text-ink"}`}>
             {fmtQty(p.located_qty)}
           </div>
-          {p.mismatch && <div className="text-sm font-semibold text-amber">لا يطابق سبارك تك</div>}
+          {p.mismatch && <div className="text-sm font-semibold text-amber">{t("لا يطابق سبارك تك")}</div>}
         </div>
       </div>
       {p.negative_stock && (
-        <p className="rounded-2xl bg-danger-soft px-4 py-2 text-sm text-danger">الكمية سالبة في سبارك تك — تحتاج مراجعة.</p>
+        <p className="rounded-2xl bg-danger-soft px-4 py-2 text-sm text-danger">{t("الكمية سالبة في سبارك تك — تحتاج مراجعة.")}</p>
       )}
 
       <div>
-        <h3 className="mb-2 flex items-center gap-1.5 font-semibold"><MapPin size={17} className="text-clay" /> أماكن التخزين</h3>
+        <h3 className="mb-2 flex items-center gap-1.5 font-semibold"><MapPin size={17} className="text-clay" /> {t("أماكن التخزين")}</h3>
         {p.locations.length === 0 ? (
-          <p className="rounded-2xl bg-sand/70 px-4 py-3 text-muted">لا يوجد موقع مسجّل لهذا الصنف بعد.</p>
+          <p className="rounded-2xl bg-sand/70 px-4 py-3 text-muted">{t("لا يوجد موقع مسجّل لهذا الصنف بعد.")}</p>
         ) : (
           <ul className="space-y-2">
             {p.locations.map((l) => (
@@ -103,10 +104,10 @@ export function ProductCard({
                 <div className="ltr text-3xl font-bold text-clay">{fmtQty(l.qty)}</div>
                 <div className="flex flex-col gap-1">
                   <button className="flex items-center gap-1 rounded-xl bg-sand/80 px-3 py-1 text-sm" onClick={() => setAction({ kind: "move", from: l })}>
-                    <ArrowLeftRight size={14} /> نقل
+                    <ArrowLeftRight size={14} /> {t("نقل")}
                   </button>
                   <button className="flex items-center gap-1 rounded-xl bg-sand/80 px-3 py-1 text-sm" onClick={() => setAction({ kind: "set", at: l })}>
-                    <Pencil size={14} /> تعديل
+                    <Pencil size={14} /> {t("تعديل")}
                   </button>
                 </div>
               </li>
@@ -114,7 +115,7 @@ export function ProductCard({
           </ul>
         )}
         <button className="btn-primary mt-3 w-full" onClick={() => setAction({ kind: "assign" })}>
-          <Plus size={19} /> إضافة إلى موقع
+          <Plus size={19} /> {t("إضافة إلى موقع")}
         </button>
       </div>
 
@@ -161,7 +162,7 @@ function ActionSheet({
   const [scanning, setScanning] = useState(false);
 
   const title =
-    action.kind === "assign" ? "إضافة إلى موقع" : action.kind === "move" ? `نقل من ${action.from.code}` : `تعديل الكمية في ${action.at.code}`;
+    action.kind === "assign" ? t("إضافة إلى موقع") : action.kind === "move" ? t("نقل من {code}", { code: action.from.code }) : t("تعديل الكمية في {code}", { code: action.at.code });
   const needsTarget = action.kind !== "set";
   const maxQty = action.kind === "move" ? Number(action.from.qty) : undefined;
   const choices = locations.filter((l) => l.is_active && (action.kind !== "move" || l.id !== action.from.location_id));
@@ -193,7 +194,7 @@ function ActionSheet({
     }
     setBusy(false);
     if (res.error) return onError(errorText(res.error));
-    const msg = action.kind === "assign" ? `أُضيف إلى ${target!.code}` : action.kind === "move" ? `نُقل إلى ${target!.code}` : qty === 0 ? "أُزيل من الموقع" : "تم تحديث الكمية";
+    const msg = action.kind === "assign" ? t("أُضيف إلى {code}", { code: target!.code }) : action.kind === "move" ? t("نُقل إلى {code}", { code: target!.code }) : qty === 0 ? t("أُزيل من الموقع") : t("تم تحديث الكمية");
     onDone(res.data as Product, msg);
   }
 
@@ -205,20 +206,20 @@ function ActionSheet({
             <div className="space-y-2">
               <Scanner active onDetected={onShelfScanned} className="aspect-[4/3] w-full" />
               <button type="button" className="btn-soft w-full py-2" onClick={() => setScanning(false)}>
-                اختيار من القائمة بدلاً من ذلك
+                {t("اختيار من القائمة بدلاً من ذلك")}
               </button>
             </div>
           ) : (
             <>
               <button type="button" className="btn-olive w-full py-3" onClick={() => setScanning(true)}>
-                <Camera size={19} /> امسح ملصق الرف
+                <Camera size={19} /> {t("امسح ملصق الرف")}
               </button>
               <LocationPicker locations={choices} value={target} onChange={setTarget} />
             </>
           ))}
         <QtyStepper value={qty} onChange={setQty} max={maxQty} min={action.kind === "set" ? 0 : 1} />
         <button className="btn-primary w-full text-lg" disabled={busy || (needsTarget && !target)} onClick={save}>
-          {busy ? "جارٍ الحفظ…" : "حفظ"}
+          {busy ? t("جارٍ الحفظ…") : t("حفظ")}
         </button>
       </div>
     </Sheet>
@@ -229,7 +230,7 @@ export function QtyStepper({ value, onChange, min = 0, max }: { value: number; o
   const clamp = (n: number) => Math.max(min, max != null ? Math.min(max, n) : n);
   return (
     <div>
-      <label className="mb-1 block text-sm text-muted">الكمية{max != null && ` (حتى ${fmtQty(max)})`}</label>
+      <label className="mb-1 block text-sm text-muted">{t("الكمية")}{max != null && t(" (حتى {n})", { n: fmtQty(max) })}</label>
       <div className="flex items-center gap-3">
         <button type="button" className="btn-soft h-14 w-14 text-2xl" onClick={() => onChange(clamp(value - 1))}>
           −
@@ -261,7 +262,7 @@ export function LocationPicker({ locations, value, onChange }: { locations: Loca
 
   return (
     <div>
-      <label className="mb-1 block text-sm text-muted">الموقع</label>
+      <label className="mb-1 block text-sm text-muted">{t("الموقع")}</label>
       <input
         className="input ltr text-start"
         placeholder="A-01-S2"
@@ -283,13 +284,13 @@ export function LocationPicker({ locations, value, onChange }: { locations: Loca
             key={l.id}
             onClick={() => onChange(l)}
             className={`ltr rounded-2xl border px-3 py-2 text-center font-semibold ${
-              value?.id === l.id ? "border-clay bg-clay text-white" : "border-line bg-white"
+              value?.id === l.id ? "border-clay bg-clay text-onaccent" : "border-line bg-white"
             }`}
           >
             {l.code}
           </button>
         ))}
-        {filtered.length === 0 && <p className="col-span-full text-sm text-muted">لا يوجد موقع بهذا الرمز.</p>}
+        {filtered.length === 0 && <p className="col-span-full text-sm text-muted">{t("لا يوجد موقع بهذا الرمز.")}</p>}
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { t } from "@/lib/i18n";
 
 const CURRENT = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
 const CHECK_EVERY_MS = 30 * 60 * 1000;
@@ -61,10 +62,10 @@ export function UpdateBanner() {
   return (
     <button
       onClick={update}
-      className="no-print fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-ink px-5 py-3 text-cream shadow-lg"
+      className="no-print fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-side px-5 py-3 text-side-ink shadow-lg"
     >
-      <span>✨ إصدار جديد متوفر</span>
-      <span className="rounded-xl bg-clay px-3 py-1 text-sm font-semibold">اضغط للتحديث</span>
+      <span>{t("✨ إصدار جديد متوفر")}</span>
+      <span className="rounded-xl bg-clay px-3 py-1 text-sm font-semibold text-onaccent">{t("اضغط للتحديث")}</span>
     </button>
   );
 }

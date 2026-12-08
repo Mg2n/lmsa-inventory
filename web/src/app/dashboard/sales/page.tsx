@@ -7,6 +7,7 @@ import { ScanInput } from "@/components/ui";
 import { errorText, supabase } from "@/lib/supabase";
 import { businessToday, fmtPrice, fmtQty } from "@/lib/format";
 import type { LookupResult } from "@/lib/types";
+import { t } from "@/lib/i18n";
 
 interface SaleLine {
   invserial: string;
@@ -60,10 +61,10 @@ const TZ = "Asia/Riyadh"; // Spark Tech stores bill times in store time (UTC+3, 
 const PAGE = 50;
 
 const DOC: Record<string, { label: string; cls: string }> = {
-  "104": { label: "فاتورة بيع", cls: "bg-olive-soft text-olive" },
-  "108": { label: "مرتجع", cls: "bg-danger-soft text-danger" },
+  "104": { label: t("فاتورة بيع"), cls: "bg-olive-soft text-olive" },
+  "108": { label: t("مرتجع"), cls: "bg-danger-soft text-danger" },
 };
-const docOf = (t: string) => DOC[t] ?? { label: `مستند ${t}`, cls: "bg-sand text-muted" };
+const docOf = (dt: string) => DOC[dt] ?? { label: t("مستند {n}", { n: dt }), cls: "bg-sand text-muted" };
 
 /** YYYY-MM-DD for a date in store time */
 function storeDay(d: Date) {
@@ -161,15 +162,15 @@ function Sales() {
   }
 
   const s = data?.sums;
-  const whName = (w: string | null, n: string | null) => (n ? `${n}` : w ? `مستودع ${w}` : "—");
+  const whName = (w: string | null, n: string | null) => (n ? `${n}` : w ? t("مستودع {n}", { n: w }) : "—");
 
   return (
     <div className="space-y-4">
       {/* filters */}
       <div className="card space-y-3">
         <div className="flex flex-wrap gap-2">
-          {([["today", "اليوم"], ["yesterday", "أمس"], ["7d", "آخر ٧ أيام"], ["month", "هذا الشهر"], ["custom", "تاريخ محدد"]] as [Preset, string][]).map(([p, l]) => (
-            <button key={p} onClick={() => applyPreset(p)} className={`rounded-2xl px-4 py-2 font-semibold ${preset === p ? "bg-clay text-white" : "bg-sand"}`}>
+          {([["today", t("اليوم")], ["yesterday", t("أمس")], ["7d", t("آخر ٧ أيام")], ["month", t("هذا الشهر")], ["custom", t("تاريخ محدد")]] as [Preset, string][]).map(([p, l]) => (
+            <button key={p} onClick={() => applyPreset(p)} className={`rounded-2xl px-4 py-2 font-semibold ${preset === p ? "bg-clay text-onaccent" : "bg-sand"}`}>
               {l}
             </button>
           ))}
@@ -178,43 +179,43 @@ function Sales() {
           {preset === "custom" && (
             <>
               <label className="text-sm text-muted">
-                من
+                {t("من تاريخ")}
                 <input type="date" className="input ltr mt-1" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
               </label>
               <label className="text-sm text-muted">
-                إلى
+                {t("إلى تاريخ")}
                 <input type="date" className="input ltr mt-1" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
               </label>
             </>
           )}
           <label className="text-sm text-muted">
-            الفرع / المستودع
+            {t("الفرع / المستودع")}
             <select className="input mt-1" value={whsno} onChange={(e) => setWhsno(e.target.value)}>
-              <option value="">الكل</option>
+              <option value="">{t("الكل")}</option>
               {warehouses.map((w) => (
                 <option key={w.whsno} value={w.whsno}>
-                  {w.whsno} — {w.name ?? `مستودع ${w.whsno}`}
+                  {w.whsno} — {w.name ?? t("مستودع {n}", { n: w.whsno })}
                 </option>
               ))}
             </select>
           </label>
           <label className="text-sm text-muted">
-            نوع المستند
+            {t("نوع المستند")}
             <select className="input mt-1" value={gltype} onChange={(e) => setGltype(e.target.value)}>
-              <option value="">الكل</option>
-              <option value="104">فواتير البيع</option>
-              <option value="108">المرتجعات</option>
+              <option value="">{t("الكل")}</option>
+              <option value="104">{t("فواتير البيع")}</option>
+              <option value="108">{t("المرتجعات")}</option>
             </select>
           </label>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <div className="min-w-[260px] flex-1">
-            <ScanInput onSubmit={pickItem} placeholder="صنف معيّن: امسح أو اكتب الباركود / رقم الصنف" />
+            <ScanInput onSubmit={pickItem} placeholder={t("صنف معيّن: امسح أو اكتب الباركود / رقم الصنف")} />
           </div>
           {item && (
             <span className="chip bg-clay-soft text-clay-dark">
-              {item.name ?? "صنف"} <b className="ltr">{item.itmcode}</b>
-              <button className="ms-1 font-bold" onClick={() => setItem(null)} aria-label="إزالة">
+              {item.name ?? t("صنف")} <b className="ltr">{item.itmcode}</b>
+              <button className="ms-1 font-bold" onClick={() => setItem(null)} aria-label={t("إزالة")}>
                 ✕
               </button>
             </span>
@@ -224,20 +225,20 @@ function Sales() {
 
       {/* totals */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Stat icon={Wallet} label="الصافي بعد المرتجعات" value={s ? fmtPrice(Number(s.sales_net) - Number(s.returns_net)) : "—"} tone="olive" />
+        <Stat icon={Wallet} label={t("الصافي بعد المرتجعات")} value={s ? fmtPrice(Number(s.sales_net) - Number(s.returns_net)) : "—"} tone="olive" />
         {s && s.profit != null ? (
           <Stat
             icon={TrendingUp}
-            label="الربح (قبل الضريبة)"
+            label={t("الربح (قبل الضريبة)")}
             value={`${fmtPrice(s.profit)}${s.revenue_ex_tax ? ` · ${Math.round((100 * Number(s.profit)) / Number(s.revenue_ex_tax))}%` : ""}`}
             tone="clay"
           />
         ) : (
-          <Stat icon={ShoppingBag} label="المبيعات (شامل الضريبة)" value={s ? fmtPrice(s.sales_net) : "—"} />
+          <Stat icon={ShoppingBag} label={t("المبيعات (شامل الضريبة)")} value={s ? fmtPrice(s.sales_net) : "—"} />
         )}
-        <Stat icon={Receipt} label="عدد فواتير البيع" value={s ? fmtQty(s.sales_bills) : "—"} />
-        <Stat icon={Package} label="القطع المباعة" value={s ? fmtQty(s.qty) : "—"} />
-        <Stat icon={Undo2} label="المرتجعات" value={s ? `${fmtQty(s.return_bills)} · ${fmtPrice(s.returns_net)}` : "—"} tone={s && s.return_bills ? "danger" : undefined} />
+        <Stat icon={Receipt} label={t("عدد فواتير البيع")} value={s ? fmtQty(s.sales_bills) : "—"} />
+        <Stat icon={Package} label={t("القطع المباعة")} value={s ? fmtQty(s.qty) : "—"} />
+        <Stat icon={Undo2} label={t("المرتجعات")} value={s ? `${fmtQty(s.return_bills)} · ${fmtPrice(s.returns_net)}` : "—"} tone={s && s.return_bills ? "danger" : undefined} />
       </div>
 
       {error && <p className="card text-danger">{error}</p>}
@@ -247,13 +248,13 @@ function Sales() {
         <table className="w-full min-w-[760px] text-sm">
           <thead className="bg-sand text-muted">
             <tr>
-              <th className="px-3 py-2 text-start">الوقت</th>
-              <th className="px-3 py-2 text-start">المستند</th>
-              <th className="px-3 py-2 text-start">رقم</th>
-              <th className="px-3 py-2 text-start">الفرع / المستودع</th>
-              <th className="px-3 py-2 text-start">نقطة البيع</th>
-              <th className="px-3 py-2 text-start">القطع</th>
-              <th className="px-3 py-2 text-start">الصافي</th>
+              <th className="px-3 py-2 text-start">{t("الوقت")}</th>
+              <th className="px-3 py-2 text-start">{t("المستند")}</th>
+              <th className="px-3 py-2 text-start">{t("رقم")}</th>
+              <th className="px-3 py-2 text-start">{t("الفرع / المستودع")}</th>
+              <th className="px-3 py-2 text-start">{t("نقطة البيع")}</th>
+              <th className="px-3 py-2 text-start">{t("القطع")}</th>
+              <th className="px-3 py-2 text-start">{t("الصافي")}</th>
             </tr>
           </thead>
           <tbody>
@@ -268,7 +269,7 @@ function Sales() {
             {!busy && bills.length === 0 && (
               <tr>
                 <td colSpan={7} className="px-3 py-10 text-center text-muted">
-                  لا توجد فواتير في هذه الفترة.
+                  {t("لا توجد فواتير في هذه الفترة.")}
                 </td>
               </tr>
             )}
@@ -278,11 +279,11 @@ function Sales() {
 
       <div className="flex items-center justify-between text-sm text-muted">
         <span>
-          {data ? `${fmtQty(bills.length)} من ${fmtQty(data.total)} مستند` : ""} {busy && "· جارٍ التحميل…"}
+          {data ? t("{a} من {b} مستند", { a: fmtQty(bills.length), b: fmtQty(data.total) }) : ""} {busy && t("· جارٍ التحميل…")}
         </span>
         {data && bills.length < data.total && (
           <button className="btn-soft" disabled={busy} onClick={() => load(bills.length)}>
-            عرض المزيد
+            {t("عرض المزيد")}
           </button>
         )}
       </div>
@@ -298,15 +299,15 @@ const TONE = {
 };
 
 function Stat({ icon: Icon, label, value, tone }: { icon: LucideIcon; label: string; value: string; tone?: "olive" | "clay" | "danger" }) {
-  const t = TONE[tone ?? "none"];
+  const tn = TONE[tone ?? "none"];
   return (
     <div className="card flex items-center gap-3 p-4">
-      <div className={`icon-tile ${t.tile}`}>
+      <div className={`icon-tile ${tn.tile}`}>
         <Icon size={20} />
       </div>
       <div className="min-w-0">
         <div className="truncate text-sm text-muted">{label}</div>
-        <div className={`ltr text-start text-xl font-bold ${t.text}`}>{value}</div>
+        <div className={`ltr text-start text-xl font-bold ${tn.text}`}>{value}</div>
       </div>
     </div>
   );
@@ -335,7 +336,7 @@ function BillRows({
         </td>
         <td className="px-3 py-2">
           <span className={`chip ${doc.cls}`}>{doc.label}</span>
-          {!b.is_active && <span className="chip ms-1 bg-sand text-muted">ملغى</span>}
+          {!b.is_active && <span className="chip ms-1 bg-sand text-muted">{t("ملغى")}</span>}
         </td>
         <td className="ltr px-3 py-2 text-start font-semibold">{b.vouno}</td>
         <td className="px-3 py-2">{whName}</td>
@@ -347,28 +348,28 @@ function BillRows({
         <tr className="bg-cream">
           <td colSpan={7} className="px-3 pb-4 pt-1">
             <div className="mb-2 flex flex-wrap gap-2 text-xs text-muted">
-              <span className="chip bg-sand">البائع <b className="ltr">{b.sellerno ?? "—"}</b></span>
-              <span className="chip bg-sand">المستخدم <b className="ltr">{b.userno ?? "—"}</b></span>
-              <span className="chip bg-sand">الوردية <b className="ltr">{b.shiftno ?? "—"}</b></span>
-              <span className="chip bg-sand">قبل الضريبة <b className="ltr">{fmtPrice(b.invtotal)}</b></span>
-              <span className="chip bg-sand">الخصم <b className="ltr">{fmtPrice(b.disctotal)}</b></span>
-              <span className="chip bg-sand">الضريبة <b className="ltr">{fmtPrice(b.taxtotal)}</b></span>
+              <span className="chip bg-sand">{t("البائع")} <b className="ltr">{b.sellerno ?? "—"}</b></span>
+              <span className="chip bg-sand">{t("المستخدم")} <b className="ltr">{b.userno ?? "—"}</b></span>
+              <span className="chip bg-sand">{t("الوردية")} <b className="ltr">{b.shiftno ?? "—"}</b></span>
+              <span className="chip bg-sand">{t("قبل الضريبة")} <b className="ltr">{fmtPrice(b.invtotal)}</b></span>
+              <span className="chip bg-sand">{t("الخصم")} <b className="ltr">{fmtPrice(b.disctotal)}</b></span>
+              <span className="chip bg-sand">{t("الضريبة")} <b className="ltr">{fmtPrice(b.taxtotal)}</b></span>
               {b.profit != null && (
                 <span className="chip bg-clay-soft text-clay-dark">
-                  <TrendingUp size={13} /> الربح <b className="ltr">{fmtPrice(b.profit)}</b>
+                  <TrendingUp size={13} /> {t("الربح")} <b className="ltr">{fmtPrice(b.profit)}</b>
                 </span>
               )}
             </div>
             <table className="w-full text-sm">
               <thead className="text-muted">
                 <tr>
-                  <th className="py-1 text-start">الصنف</th>
-                  <th className="py-1 text-start">الكمية</th>
-                  <th className="py-1 text-start">السعر قبل الضريبة</th>
-                  <th className="py-1 text-start">الخصم</th>
-                  <th className="py-1 text-start">الضريبة</th>
-                  <th className="py-1 text-start">الإجمالي</th>
-                  {b.profit != null && <th className="py-1 text-start">الربح</th>}
+                  <th className="py-1 text-start">{t("الصنف")}</th>
+                  <th className="py-1 text-start">{t("الكمية")}</th>
+                  <th className="py-1 text-start">{t("السعر قبل الضريبة")}</th>
+                  <th className="py-1 text-start">{t("الخصم")}</th>
+                  <th className="py-1 text-start">{t("الضريبة")}</th>
+                  <th className="py-1 text-start">{t("الإجمالي")}</th>
+                  {b.profit != null && <th className="py-1 text-start">{t("الربح")}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -388,7 +389,7 @@ function BillRows({
                 {b.lines.length === 0 && (
                   <tr>
                     <td colSpan={7} className="py-2 text-muted">
-                      لم تصل أسطر هذه الفاتورة بعد.
+                      {t("لم تصل أسطر هذه الفاتورة بعد.")}
                     </td>
                   </tr>
                 )}

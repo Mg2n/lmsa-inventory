@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { IScannerControls } from "@zxing/browser";
+import { t } from "@/lib/i18n";
 
 interface Props {
   /** Called once per detected code (debounced for repeats of the same code). */
@@ -79,8 +80,8 @@ export function Scanner({ onDetected, active, className = "" }: Props) {
         const name = (e as Error)?.name;
         setError(
           name === "NotAllowedError"
-            ? "لم يُسمح باستخدام الكاميرا. فعّل الإذن من إعدادات المتصفح، أو أدخل الرمز يدوياً."
-            : "تعذّر تشغيل الكاميرا. أدخل الرمز يدوياً.",
+            ? t("لم يُسمح باستخدام الكاميرا. فعّل الإذن من إعدادات المتصفح، أو أدخل الرمز يدوياً.")
+            : t("تعذّر تشغيل الكاميرا. أدخل الرمز يدوياً."),
         );
       }
     })();
@@ -101,26 +102,28 @@ export function Scanner({ onDetected, active, className = "" }: Props) {
   }
 
   return (
-    <div className={`relative overflow-hidden rounded-3xl bg-ink ${className}`}>
+    <div className={`relative overflow-hidden rounded-3xl bg-[#0c0d0c] ${className}`}>
       <video ref={videoRef} className="h-full w-full object-cover" muted playsInline autoPlay />
-      {/* aiming frame */}
+      {/* aiming frame: orange corner brackets + moving scan line (kit style) */}
       <div className="pointer-events-none absolute inset-0 grid place-items-center">
-        <div className="h-1/3 w-4/5 rounded-2xl border-4 border-cream/80 shadow-[0_0_0_2000px_rgba(59,47,42,0.35)]" />
+        <div className="relative h-[46%] w-[78%] rounded-3xl shadow-[0_0_0_2000px_rgba(0,0,0,0.45)]">
+          <span className="absolute start-0 top-0 h-9 w-9 rounded-ss-3xl border-s-[3px] border-t-[3px] border-clay" />
+          <span className="absolute end-0 top-0 h-9 w-9 rounded-se-3xl border-e-[3px] border-t-[3px] border-clay" />
+          <span className="absolute bottom-0 start-0 h-9 w-9 rounded-es-3xl border-b-[3px] border-s-[3px] border-clay" />
+          <span className="absolute bottom-0 end-0 h-9 w-9 rounded-ee-3xl border-b-[3px] border-e-[3px] border-clay" />
+          {active && !error && <span className="scanline absolute inset-x-6 h-0.5 rounded-full bg-clay shadow-[0_0_14px_4px_color-mix(in_oklab,var(--clay)_70%,transparent)]" />}
+        </div>
       </div>
       {torch !== null && (
         <button
           onClick={toggleTorch}
-          className="absolute left-3 top-3 rounded-full bg-cream/90 px-3 py-2 text-sm font-semibold text-ink"
+          className={`absolute end-3 top-3 rounded-full px-3 py-2 text-sm font-medium backdrop-blur ${torch ? "bg-clay text-onaccent" : "bg-black/45 text-onaccent"}`}
         >
-          {torch ? "إطفاء الضوء" : "🔦 ضوء"}
+          {torch ? t("إطفاء الضوء") : t("🔦 ضوء")}
         </button>
       )}
-      {!active && (
-        <div className="absolute inset-0 grid place-items-center bg-ink/60 text-cream">الكاميرا متوقفة</div>
-      )}
-      {error && (
-        <div className="absolute inset-x-3 bottom-3 rounded-2xl bg-cream p-3 text-center text-sm text-danger">{error}</div>
-      )}
+      {!active && <div className="absolute inset-0 grid place-items-center bg-black/60 text-onaccent">{t("الكاميرا متوقفة")}</div>}
+      {error && <div className="absolute inset-x-3 bottom-3 rounded-2xl bg-black/70 p-3 text-center text-sm text-[#ffb4a2] backdrop-blur">{error}</div>}
     </div>
   );
 }

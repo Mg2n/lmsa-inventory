@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import type { Profile } from "@/lib/types";
+import { t } from "@/lib/i18n";
 
 interface AuthState {
   loading: boolean;
@@ -82,25 +83,25 @@ export function RequireStaff({ children, admin = false }: { children: ReactNode;
   }, [loading, session]);
 
   if (loading || !session) {
-    return <div className="grid min-h-dvh place-items-center text-muted">جارٍ التحميل…</div>;
+    return <div className="grid min-h-dvh place-items-center text-muted">{t("جارٍ التحميل…")}</div>;
   }
   if (!isStaff) {
     return (
       <div className="grid min-h-dvh place-items-center p-6">
         <div className="card max-w-sm text-center">
-          <p className="text-xl font-bold">بانتظار الموافقة</p>
+          <p className="text-xl font-bold">{t("بانتظار الموافقة")}</p>
           <p className="mt-2 text-muted">
-            تم إنشاء حسابك ({profile?.email ?? session.user.email}). اطلب من المدير تفعيل صلاحيتك.
+            {t("تم إنشاء حسابك (")}{profile?.email ?? session.user.email}{t("). اطلب من المدير تفعيل صلاحيتك.")}
           </p>
           <button className="btn-soft mt-5 w-full" onClick={signOut}>
-            تسجيل الخروج
+            {t("تسجيل الخروج")}
           </button>
         </div>
       </div>
     );
   }
   if (admin && !isAdmin) {
-    return <div className="card m-6 text-center">هذه الصفحة للمدير فقط.</div>;
+    return <div className="card m-6 text-center">{t("هذه الصفحة للمدير فقط.")}</div>;
   }
   return <>{children}</>;
 }

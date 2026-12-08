@@ -1,53 +1,123 @@
 @import "tailwindcss";
 
-/* Warm, calm palette: cream background, terracotta accent, olive secondary.
-   v2 look: soft frosted-glass surfaces over a quiet warm gradient. */
-@theme {
-  --color-cream: #fbf6ee;
-  --color-sand: #f3eadb;
-  --color-card: #fffdf9;
-  --color-line: #e8dccb;
-  --color-ink: #3b2f2a;
-  --color-muted: #8a7a70;
-  --color-clay: #c2674a;
-  --color-clay-dark: #a4523a;
-  --color-clay-soft: #f6e3da;
-  --color-olive: #6b7a4b;
-  --color-olive-soft: #e7ebdc;
-  --color-amber: #b7791f;
-  --color-amber-soft: #fbefd5;
-  --color-danger: #b3412f;
-  --color-danger-soft: #f8dfd9;
-  --font-sans: var(--font-arabic), system-ui, sans-serif;
+/* v3 look (Flexio-style): flat white cards on a light neutral page, a dark
+   sidebar, and the brand orange (clay) as the single accent.
+   Every colour is a CSS variable so the dark theme only swaps values. */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Thmanyah Sans: files live in public/fonts/thmanyah (git-ignored, see .gitignore).
+   If they are missing the app falls back to IBM Plex Sans Arabic. */
+@font-face {
+  font-family: "Thmanyah Sans";
+  src: url("/fonts/thmanyah/thmanyahsans-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Thmanyah Sans";
+  src: url("/fonts/thmanyah/thmanyahsans-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Thmanyah Sans";
+  src: url("/fonts/thmanyah/thmanyahsans-Bold.woff2") format("woff2");
+  font-weight: 600 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Thmanyah Sans";
+  src: url("/fonts/thmanyah/thmanyahsans-Black.woff2") format("woff2");
+  font-weight: 800 900;
+  font-display: swap;
+}
+
+:root {
+  --bg: #f5f5f4;
+  --sand: #eeedea;
+  --surface: #ffffff;
+  --line: #e6e4e0;
+  --ink: #1c1a19;
+  --muted: #7a7470;
+  --clay: #c2674a;
+  --clay-dark: #a4523a;
+  --clay-soft: #f8e6dd;
+  --olive: #3e8a5c;
+  --olive-soft: #e2f1e7;
+  --amber: #b7791f;
+  --amber-soft: #fbefd5;
+  --danger: #c0412f;
+  --danger-soft: #fbe2dd;
+  /* the sidebar / hero panels stay dark in both themes */
+  --side: #191817;
+  --side-2: #252322;
+  --side-ink: #f3f0ed;
+  --side-muted: #96908b;
+  --shadow: 0 1px 2px rgba(20, 18, 17, 0.04), 0 4px 16px rgba(20, 18, 17, 0.04);
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0f0e0d;
+  --sand: #1e1c1b;
+  --surface: #181716;
+  --line: #2c2a28;
+  --ink: #eeebe8;
+  --muted: #9c958f;
+  --clay: #d9734f;
+  --clay-dark: #ef9a77;
+  --clay-soft: #3b2219;
+  --olive: #6cc18b;
+  --olive-soft: #183223;
+  --amber: #e5a647;
+  --amber-soft: #392b12;
+  --danger: #f27b67;
+  --danger-soft: #3e1c17;
+  --side: #141312;
+  --side-2: #221f1e;
+  --side-ink: #eeebe8;
+  --side-muted: #8c8580;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-cream: var(--bg);
+  --color-sand: var(--sand);
+  --color-card: var(--surface);
+  /* "white" surfaces follow the theme; use text-onaccent for text on orange/green */
+  --color-white: var(--surface);
+  --color-onaccent: #ffffff;
+  --color-scrim: #000000;
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-clay: var(--clay);
+  --color-clay-dark: var(--clay-dark);
+  --color-clay-soft: var(--clay-soft);
+  --color-olive: var(--olive);
+  --color-olive-soft: var(--olive-soft);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-side: var(--side);
+  --color-side-2: var(--side-2);
+  --color-side-ink: var(--side-ink);
+  --color-side-muted: var(--side-muted);
+  --font-sans: "Thmanyah Sans", var(--font-arabic), system-ui, sans-serif;
 }
 
 html {
-  background: var(--color-cream);
-  color: var(--color-ink);
+  background: var(--bg);
+  color: var(--ink);
 }
-/* transparent so the fixed gradient (body::before) shows through */
 body {
-  background: transparent;
-  color: var(--color-ink);
-}
-
-body {
+  background: var(--bg);
+  color: var(--ink);
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
-}
-
-/* quiet warm backdrop the glass sits on (fixed, behind everything) */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(38rem 30rem at 92% -6%, rgba(194, 103, 74, 0.16), transparent 70%),
-    radial-gradient(34rem 28rem at -8% 30%, rgba(107, 122, 75, 0.14), transparent 70%),
-    radial-gradient(30rem 26rem at 70% 105%, rgba(183, 121, 31, 0.12), transparent 70%),
-    linear-gradient(180deg, #fcf8f1 0%, #f7efe2 100%);
 }
 
 /* quantities and codes read left-to-right inside RTL text */
@@ -56,33 +126,98 @@ body::before {
   unicode-bidi: isolate;
 }
 
+/* flat card surface (name kept from v2) */
 @utility glass {
-  @apply border border-white/70 bg-white/55 shadow-[0_8px_30px_rgba(59,47,42,0.07)] backdrop-blur-xl backdrop-saturate-150;
+  @apply border border-line bg-card shadow-(--shadow);
 }
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 font-semibold transition duration-200 active:scale-[0.98] disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-medium transition duration-150 active:scale-[0.98] disabled:opacity-50;
 }
+/* orange with a soft glow, like the kit's main action */
 @utility btn-primary {
-  @apply btn bg-gradient-to-b from-[#cc7457] to-clay text-white shadow-[0_6px_16px_rgba(194,103,74,0.28)] hover:to-clay-dark;
+  @apply btn bg-linear-to-b from-[color-mix(in_oklab,var(--clay)_82%,white)] to-clay text-onaccent shadow-[0_6px_16px_-4px_color-mix(in_oklab,var(--clay)_60%,transparent),inset_0_1px_0_rgba(255,255,255,0.18)] hover:brightness-105;
 }
 @utility btn-soft {
-  @apply btn border border-white/70 bg-white/60 text-ink shadow-[0_2px_8px_rgba(59,47,42,0.05)] backdrop-blur hover:bg-white/80;
+  @apply btn border border-line bg-card text-ink hover:bg-sand;
 }
 @utility btn-olive {
-  @apply btn bg-gradient-to-b from-[#76864f] to-olive text-white shadow-[0_6px_16px_rgba(107,122,75,0.25)];
+  @apply btn bg-side text-side-ink hover:bg-side-2 dark:border dark:border-line;
 }
 @utility card {
-  @apply glass rounded-3xl p-5;
+  @apply glass rounded-2xl p-5;
+}
+/* card without padding: header row + body */
+@utility panel {
+  @apply glass overflow-hidden rounded-2xl;
+}
+@utility panel-head {
+  @apply flex items-center gap-3 border-b border-line px-5 py-4;
+}
+/* light inner tile inside a panel (KPI boxes) */
+@utility tile {
+  @apply rounded-xl border border-line/70 bg-cream/70 p-4;
 }
 @utility input {
-  @apply w-full rounded-2xl border border-line/80 bg-white/75 px-4 py-3 text-lg outline-none backdrop-blur transition focus:border-clay focus:bg-white focus:ring-4 focus:ring-clay-soft/70;
+  @apply w-full rounded-xl border border-line bg-sand/50 px-4 py-3 text-base outline-none transition placeholder:text-muted/80 focus:border-clay focus:bg-card focus:ring-4 focus:ring-clay-soft;
 }
 @utility chip {
-  @apply inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-medium;
+  @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-medium;
 }
-/* round icon tile used in headers and stat cards */
+/* status badge: soft fill + matching border (In stock / Low stock / Out of stock) */
+@utility pill {
+  @apply inline-flex items-center gap-1 rounded-md border px-1.5 py-px text-xs font-medium whitespace-nowrap;
+}
+/* filter chip with a count; add .on for the active one */
+@utility fchip {
+  @apply inline-flex shrink-0 items-center gap-2 rounded-xl border border-line bg-card px-3.5 py-2 text-sm font-medium text-ink transition hover:bg-sand;
+}
+@utility icon-btn {
+  @apply relative grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line bg-card text-muted transition hover:text-ink;
+}
+/* square icon tile used in headers and stat cards */
 @utility icon-tile {
-  @apply grid h-10 w-10 shrink-0 place-items-center rounded-2xl;
+  @apply grid h-10 w-10 shrink-0 place-items-center rounded-xl;
+}
+/* small uppercase label above titles */
+@utility eyebrow {
+  @apply text-[11px] font-medium tracking-wider text-muted uppercase;
+}
+
+.fchip.on {
+  background: var(--clay);
+  border-color: var(--clay);
+  color: #fff;
+}
+.fchip .n {
+  border-radius: 0.375rem;
+  background: var(--sand);
+  padding: 0 0.4rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.fchip.on .n {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+@keyframes scanline {
+  0%,
+  100% {
+    top: 12%;
+    opacity: 0.4;
+  }
+  50% {
+    top: 86%;
+    opacity: 1;
+  }
+}
+.scanline {
+  animation: scanline 2.4s ease-in-out infinite;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 600;
 }
 
 @media print {
@@ -93,12 +228,16 @@ body::before {
   body {
     background: white;
   }
-  body::before {
-    display: none;
-  }
   .card {
-    backdrop-filter: none;
     background: white;
     box-shadow: none;
+  }
+  html.dark {
+    --bg: #fff;
+    --surface: #fff;
+    --sand: #f4f4f2;
+    --ink: #1c1a19;
+    --muted: #7a7470;
+    --line: #e6e4e0;
   }
 }

@@ -8,6 +8,7 @@
  * Slot ids are stored in public.store_layout_slots, so do not rename them.
  */
 export const ROOM = { W: 14, D: 10, H: 3.4 };
+import { t } from "@/lib/i18n";
 
 export type SlotKind = "wallrack" | "sport" | "shoewall" | "ladder" | "table" | "rack" | "caps";
 
@@ -32,27 +33,27 @@ const bays = (prefix: string, label: string, n: number, place: (i: number) => Om
 
 export const SLOTS: Slot[] = [
   // back wall: shoe cubes under the LMSA sign, racks on both sides
-  ...bays("BACK-SHOE", "جدار الأحذية — قسم", 4, (i) => ({ x: -1.95 + i * 1.3, z: -HALF_D + 0.25, rot: 0 }), "shoewall", 1.3),
-  ...bays("BACK-L", "الجدار الخلفي يسار — رف", 1, () => ({ x: -HALF_W + 1.0, z: -HALF_D + WALL_GAP, rot: 0 })),
+  ...bays("BACK-SHOE", t("جدار الأحذية — قسم"), 4, (i) => ({ x: -1.95 + i * 1.3, z: -HALF_D + 0.25, rot: 0 }), "shoewall", 1.3),
+  ...bays("BACK-L", t("الجدار الخلفي يسار — رف"), 1, () => ({ x: -HALF_W + 1.0, z: -HALF_D + WALL_GAP, rot: 0 })),
   // caps: on the back wall just left of the shoe wall (owner, 2026-12-06)
-  { id: "BACK-CAPS", label: "رفوف الكابات — يسار جدار الأحذية", kind: "caps", x: -4.35, z: -HALF_D + 0.16, w: 1.8, rot: 0 },
-  ...bays("BACK-R", "الجدار الخلفي يمين — رف", 2, (i) => ({ x: HALF_W - 1.0 - i * BAY, z: -HALF_D + WALL_GAP, rot: 0 })),
+  { id: "BACK-CAPS", label: t("رفوف الكابات — يسار جدار الأحذية"), kind: "caps", x: -4.35, z: -HALF_D + 0.16, w: 1.8, rot: 0 },
+  ...bays("BACK-R", t("الجدار الخلفي يمين — رف"), 2, (i) => ({ x: HALF_W - 1.0 - i * BAY, z: -HALF_D + WALL_GAP, rot: 0 })),
   // wooden ladder shelves on the two pillars
-  { id: "PILLAR-L", label: "رف خشبي — العمود الأيسر", kind: "ladder", x: -2.45, z: -2.95, w: 0.9, rot: 0 },
-  { id: "PILLAR-R", label: "رف خشبي — العمود الأيمن", kind: "ladder", x: 2.45, z: -2.95, w: 0.9, rot: 0 },
+  { id: "PILLAR-L", label: t("رف خشبي — العمود الأيسر"), kind: "ladder", x: -2.45, z: -2.95, w: 0.9, rot: 0 },
+  { id: "PILLAR-R", label: t("رف خشبي — العمود الأيمن"), kind: "ladder", x: 2.45, z: -2.95, w: 0.9, rot: 0 },
   // long side walls (1 = near the back)
-  ...bays("LEFT", "الجدار الأيسر — رف", 6, (i) => ({ x: -HALF_W + WALL_GAP, z: -3.4 + i * BAY, rot: Math.PI / 2 })),
-  ...bays("RIGHT", "الجدار الأيمن — رف", 6, (i) => ({ x: HALF_W - WALL_GAP, z: -3.4 + i * BAY, rot: -Math.PI / 2 })),
+  ...bays("LEFT", t("الجدار الأيسر — رف"), 6, (i) => ({ x: -HALF_W + WALL_GAP, z: -3.4 + i * BAY, rot: Math.PI / 2 })),
+  ...bays("RIGHT", t("الجدار الأيمن — رف"), 6, (i) => ({ x: HALF_W - WALL_GAP, z: -3.4 + i * BAY, rot: -Math.PI / 2 })),
   // front wall either side of the door
-  ...bays("FRONT-L", "الواجهة يسار — رف", 3, (i) => ({ x: -1.95 - i * BAY, z: HALF_D - WALL_GAP, rot: Math.PI })),
-  { id: "FRONT-R-SPORT", label: "الملابس الرياضية — خلف الكاشير", kind: "sport", x: 4.6, z: HALF_D - WALL_GAP, w: 2.2, rot: Math.PI, view: [2.75, 3.05] }, // beside the counter
+  ...bays("FRONT-L", t("الواجهة يسار — رف"), 3, (i) => ({ x: -1.95 - i * BAY, z: HALF_D - WALL_GAP, rot: Math.PI })),
+  { id: "FRONT-R-SPORT", label: t("الملابس الرياضية — خلف الكاشير"), kind: "sport", x: 4.6, z: HALF_D - WALL_GAP, w: 2.2, rot: Math.PI, view: [2.75, 3.05] }, // beside the counter
   // middle of the floor
-  { id: "TABLE-1", label: "الطاولة الخشبية الخلفية", kind: "table", x: 0, z: -1.45, w: 2.0, rot: 0 },
-  { id: "TABLE-2", label: "الطاولة الخشبية الأمامية", kind: "table", x: 0, z: 0.75, w: 2.0, rot: 0 },
-  { id: "RACK-1", label: "الستاند الأيسر الخلفي", kind: "rack", x: -3.7, z: -0.9, w: 1.4, rot: Math.PI / 2 },
-  { id: "RACK-2", label: "الستاند الأيسر الأمامي", kind: "rack", x: -3.7, z: 1.5, w: 1.4, rot: Math.PI / 2 },
-  { id: "RACK-3", label: "الستاند الأيمن الخلفي", kind: "rack", x: 3.7, z: -0.9, w: 1.4, rot: Math.PI / 2 },
-  { id: "RACK-4", label: "الستاند الأيمن الأمامي", kind: "rack", x: 3.7, z: 1.5, w: 1.4, rot: Math.PI / 2 },
+  { id: "TABLE-1", label: t("الطاولة الخشبية الخلفية"), kind: "table", x: 0, z: -1.45, w: 2.0, rot: 0 },
+  { id: "TABLE-2", label: t("الطاولة الخشبية الأمامية"), kind: "table", x: 0, z: 0.75, w: 2.0, rot: 0 },
+  { id: "RACK-1", label: t("الستاند الأيسر الخلفي"), kind: "rack", x: -3.7, z: -0.9, w: 1.4, rot: Math.PI / 2 },
+  { id: "RACK-2", label: t("الستاند الأيسر الأمامي"), kind: "rack", x: -3.7, z: 1.5, w: 1.4, rot: Math.PI / 2 },
+  { id: "RACK-3", label: t("الستاند الأيمن الخلفي"), kind: "rack", x: 3.7, z: -0.9, w: 1.4, rot: Math.PI / 2 },
+  { id: "RACK-4", label: t("الستاند الأيمن الأمامي"), kind: "rack", x: 3.7, z: 1.5, w: 1.4, rot: Math.PI / 2 },
 ];
 
 export const SLOT_BY_ID = Object.fromEntries(SLOTS.map((s) => [s.id, s])) as Record<string, Slot>;
@@ -143,7 +144,7 @@ export function spotAt(s: Slot, pos: number): Spot {
 
 export type ItemKind = "hoodie" | "tee" | "jacket" | "pants" | "cap" | "shoe" | "bag" | "other";
 export const KIND_LABEL: Record<ItemKind, string> = {
-  hoodie: "هودي / سويتر", tee: "تيشيرت / قميص", jacket: "جاكيت", pants: "بنطلون / شورت", cap: "كاب", shoe: "حذاء", bag: "شنطة", other: "أخرى",
+  hoodie: t("هودي / سويتر"), tee: t("تيشيرت / قميص"), jacket: t("جاكيت"), pants: t("بنطلون / شورت"), cap: t("كاب"), shoe: t("حذاء"), bag: t("شنطة"), other: t("أخرى"),
 };
 
 /** Guess the item type from its Arabic / English name in Spark Tech. */

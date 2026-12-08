@@ -5,6 +5,7 @@ import { Bot, Check, Loader2, MessageCirclePlus, Send, Sparkles, WifiOff, X } fr
 import { errorText, supabase } from "@/lib/supabase";
 import { useLocations } from "./ui";
 import { PhotoPicker, uploadItemPhoto } from "./PhotoPicker";
+import { t } from "@/lib/i18n";
 
 interface Proposal {
   type: "assign_location" | "move_location" | "set_location_qty" | "review_day" | "add_new_item" | "set_sections";
@@ -32,7 +33,7 @@ interface Msg {
   proposal_status: "proposed" | "confirmed" | "cancelled" | "failed" | null;
 }
 
-const SUGGEST = ["كم عندنا من بنطلون 2ح ووين مكانه؟", "كم بعنا اليوم؟", "وش الأصناف اللي ما لها موقع؟", "سجّل صنف جديد: قميص أبيض مقاس L عدد 10"];
+const SUGGEST = [t("كم عندنا من بنطلون 2ح ووين مكانه؟"), t("كم بعنا اليوم؟"), t("وش الأصناف اللي ما لها موقع؟"), t("سجّل صنف جديد: قميص أبيض مقاس L عدد 10")];
 
 function newConversation() {
   const id = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
@@ -104,16 +105,16 @@ export function Assistant({ className = "" }: { className?: string }) {
   const waiting = msgs.some((m) => m.role === "user" && (m.status === "pending" || m.status === "working"));
   useEffect(() => {
     if (!open || !waiting) return;
-    const t = setInterval(load, 1500);
-    return () => clearInterval(t);
+    const iv = setInterval(load, 1500);
+    return () => clearInterval(iv);
   }, [open, waiting, load]);
 
   useEffect(() => {
     if (!open) return;
     const check = () => supabase.rpc("assistant_online").then(({ data }) => setOnline(Boolean((data as { online?: boolean } | null)?.online)));
     check();
-    const t = setInterval(check, 30000);
-    return () => clearInterval(t);
+    const iv2 = setInterval(check, 30000);
+    return () => clearInterval(iv2);
   }, [open]);
 
   useEffect(() => {
@@ -140,19 +141,19 @@ export function Assistant({ className = "" }: { className?: string }) {
     const qty = Number(p.qty ?? 0);
     if (p.type === "assign_location" || p.type === "set_location_qty") {
       const id = locId(p.location);
-      if (!id) error = { message: `لا يوجد رف بالرمز ${p.location}` };
+      if (!id) error = { message: t("لا يوجد رف بالرمز {code}", { code: p.location ?? "" }) };
       else if (p.type === "assign_location")
         ({ error } = await supabase.rpc("add_product_location", { p_itmcode: p.itmcode, p_location_id: id, p_delta: qty, p_reason: "assistant" }));
       else ({ error } = await supabase.rpc("set_product_location", { p_itmcode: p.itmcode, p_location_id: id, p_qty: qty, p_reason: "assistant" }));
     } else if (p.type === "move_location") {
       const from = locId(p.from), to = locId(p.to);
-      if (!from || !to) error = { message: "رمز رف غير صحيح" };
+      if (!from || !to) error = { message: t("رمز رف غير صحيح") };
       else ({ error } = await supabase.rpc("move_product_location", { p_itmcode: p.itmcode, p_from: from, p_to: to, p_qty: p.qty ?? null, p_reason: "assistant" }));
     } else if (p.type === "review_day") {
       ({ error } = await supabase.rpc("set_day_review", { p_brnid: "1", p_whsno: p.whsno, p_day: p.day, p_reviewed: true, p_note: p.note ?? null }));
     } else if (p.type === "add_new_item") {
       const file = photos[m.id];
-      if (!file) error = { message: "صورة الصنف مطلوبة" };
+      if (!file) error = { message: t("صورة الصنف مطلوبة") };
       else {
         try {
           const path = await uploadItemPhoto(file);
@@ -187,7 +188,7 @@ export function Assistant({ className = "" }: { className?: string }) {
     <>
       <button
         onClick={() => setOpen(true)}
-        className={`no-print fixed z-30 grid h-14 w-14 place-items-center rounded-full bg-gradient-to-b from-[#cc7457] to-clay text-white shadow-[0_10px_28px_rgba(194,103,74,0.4)] transition hover:scale-105 ${className}`}
+        className={`no-print fixed z-30 grid h-14 w-14 place-items-center rounded-full bg-clay text-onaccent shadow-[0_10px_28px_rgba(194,103,74,0.4)] transition hover:scale-105 ${className}`}
         aria-label="LmsaAI"
         title="LmsaAI"
       >
@@ -195,13 +196,13 @@ export function Assistant({ className = "" }: { className?: string }) {
       </button>
 
       {open && (
-        <div className="no-print fixed inset-0 z-50 flex justify-end bg-ink/25 backdrop-blur-sm" onClick={() => setOpen(false)}>
+        <div className="no-print fixed inset-0 z-50 flex justify-end bg-scrim/40 backdrop-blur-sm" onClick={() => setOpen(false)}>
           <div
             className="glass flex h-full w-full flex-col bg-white/80 sm:m-3 sm:h-[calc(100%-1.5rem)] sm:max-w-md sm:rounded-3xl"
             onClick={(e) => e.stopPropagation()}
           >
             <header className="flex items-center gap-3 border-b border-white/70 px-4 py-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">
-              <div className="icon-tile bg-gradient-to-b from-[#cc7457] to-clay text-white">
+              <div className="icon-tile bg-clay text-onaccent">
                 <Bot size={20} />
               </div>
               <div className="min-w-0">
@@ -209,11 +210,11 @@ export function Assistant({ className = "" }: { className?: string }) {
                 <div className={`flex items-center gap-1 text-xs ${online === false ? "text-danger" : "text-muted"}`}>
                   {online === false ? (
                     <>
-                      <WifiOff size={12} /> غير متصل — جهاز المساعد مطفأ
+                      <WifiOff size={12} /> {t("غير متصل — جهاز المساعد مطفأ")}
                     </>
                   ) : (
                     <>
-                      <span className={`h-2 w-2 rounded-full ${online ? "bg-olive" : "bg-line"}`} /> يعمل محلياً على جهاز المالك · بالعربي
+                      <span className={`h-2 w-2 rounded-full ${online ? "bg-olive" : "bg-line"}`} /> {t("يعمل محلياً على جهاز المالك · بالعربي")}
                     </>
                   )}
                 </div>
@@ -224,12 +225,12 @@ export function Assistant({ className = "" }: { className?: string }) {
                   setConv(newConversation());
                   setMsgs([]);
                 }}
-                title="محادثة جديدة"
-                aria-label="محادثة جديدة"
+                title={t("محادثة جديدة")}
+                aria-label={t("محادثة جديدة")}
               >
                 <MessageCirclePlus size={18} />
               </button>
-              <button className="grid h-9 w-9 place-items-center rounded-xl bg-white/70 text-muted" onClick={() => setOpen(false)} aria-label="إغلاق">
+              <button className="grid h-9 w-9 place-items-center rounded-xl bg-white/70 text-muted" onClick={() => setOpen(false)} aria-label={t("إغلاق")}>
                 <X size={18} />
               </button>
             </header>
@@ -239,7 +240,7 @@ export function Assistant({ className = "" }: { className?: string }) {
                 <div className="space-y-3 pt-6 text-center">
                   <Sparkles size={34} className="mx-auto text-clay" />
                   <div className="ltr text-xl font-bold">LmsaAI</div>
-                  <p className="text-muted">اسأل عن صنف، باركود، رف، مبيعات اليوم… أو اطلب تعديلاً وسأجهّزه لك لتؤكده.</p>
+                  <p className="text-muted">{t("اسأل عن صنف، باركود، رف، مبيعات اليوم… أو اطلب تعديلاً وسأجهّزه لك لتؤكده.")}</p>
                   <div className="flex flex-wrap justify-center gap-2">
                     {SUGGEST.map((s) => (
                       <button key={s} onClick={() => send(s)} className="rounded-2xl bg-white/70 px-3 py-2 text-sm hover:bg-white">
@@ -251,7 +252,7 @@ export function Assistant({ className = "" }: { className?: string }) {
               )}
               {msgs.map((m) =>
                 m.role === "user" ? (
-                  <div key={m.id} className="ms-10 rounded-3xl rounded-se-md bg-gradient-to-b from-[#cc7457] to-clay px-4 py-2.5 text-white">
+                  <div key={m.id} className="ms-10 rounded-3xl rounded-se-md bg-clay px-4 py-2.5 text-onaccent">
                     {m.content}
                   </div>
                 ) : (
@@ -261,7 +262,7 @@ export function Assistant({ className = "" }: { className?: string }) {
                     </div>
                     {m.proposal && (
                       <div className="rounded-3xl border border-clay/30 bg-clay-soft/70 p-3">
-                        <div className="mb-2 text-sm font-semibold text-clay-dark">تعديل مقترح</div>
+                        <div className="mb-2 text-sm font-semibold text-clay-dark">{t("تعديل مقترح")}</div>
                         <div className="text-sm">{m.proposal.summary}</div>
                         {m.proposal_status === "proposed" && m.proposal.type === "add_new_item" && (
                           <div className="mt-3">
@@ -275,15 +276,15 @@ export function Assistant({ className = "" }: { className?: string }) {
                               disabled={busy === m.id || (m.proposal.type === "add_new_item" && !photos[m.id])}
                               onClick={() => confirm(m)}
                             >
-                              {busy === m.id ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} تأكيد
+                              {busy === m.id ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} {t("تأكيد")}
                             </button>
                             <button className="btn-soft py-2" disabled={busy === m.id} onClick={() => cancel(m)}>
-                              إلغاء
+                              {t("إلغاء")}
                             </button>
                           </div>
                         ) : (
                           <div className={`mt-2 text-sm font-semibold ${m.proposal_status === "confirmed" ? "text-olive" : m.proposal_status === "failed" ? "text-danger" : "text-muted"}`}>
-                            {m.proposal_status === "confirmed" ? "✓ تم التنفيذ" : m.proposal_status === "failed" ? "تعذّر التنفيذ" : "أُلغي"}
+                            {m.proposal_status === "confirmed" ? t("✓ تم التنفيذ") : m.proposal_status === "failed" ? t("تعذّر التنفيذ") : t("أُلغي")}
                           </div>
                         )}
                       </div>
@@ -293,7 +294,7 @@ export function Assistant({ className = "" }: { className?: string }) {
               )}
               {waiting && (
                 <div className="me-6 flex items-center gap-2 rounded-3xl bg-white/70 px-4 py-3 text-sm text-muted">
-                  <Loader2 size={16} className="animate-spin" /> يفكّر…{online === false && " (المساعد غير متصل، سيجيب عند تشغيل جهازه)"}
+                  <Loader2 size={16} className="animate-spin" /> {t("يفكّر…")}{online === false && t(" (المساعد غير متصل، سيجيب عند تشغيل جهازه)")}
                 </div>
               )}
               {err && <div className="rounded-2xl bg-danger-soft px-3 py-2 text-sm text-danger">{err}</div>}
@@ -307,8 +308,8 @@ export function Assistant({ className = "" }: { className?: string }) {
                 send();
               }}
             >
-              <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="اكتب سؤالك…" enterKeyHint="send" />
-              <button className="btn-primary shrink-0 px-4" disabled={!text.trim()} aria-label="إرسال">
+              <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder={t("اكتب سؤالك…")} enterKeyHint="send" />
+              <button className="btn-primary shrink-0 px-4" disabled={!text.trim()} aria-label={t("إرسال")}>
                 <Send size={18} />
               </button>
             </form>

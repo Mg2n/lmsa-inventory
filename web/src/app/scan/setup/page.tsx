@@ -10,6 +10,7 @@ import { ScanInput, Sheet, Toast, useLocations, useToast } from "@/components/ui
 import { errorText, supabase } from "@/lib/supabase";
 import { feedback, fmtQty, normCode } from "@/lib/format";
 import type { Location, LookupResult, Product } from "@/lib/types";
+import { t } from "@/lib/i18n";
 
 type Mode = "remaining" | "count";
 interface Entry {
@@ -76,12 +77,12 @@ function SetupScreen() {
           feedback(true);
           setShelf(loc);
           setEntries([]);
-          toast.show(`الرف الحالي: ${loc.code}`);
+          toast.show(t("الرف الحالي: {code}", { code: loc.code }));
           return;
         }
         if (!shelf) {
           feedback(false);
-          toast.show("امسح ملصق الرف أولاً", "error");
+          toast.show(t("امسح ملصق الرف أولاً"), "error");
           return;
         }
         const { data, error } = await supabase.rpc("lookup_barcode", { code: raw });
@@ -89,7 +90,7 @@ function SetupScreen() {
         const r = data as LookupResult;
         if (!r.found) {
           feedback(false);
-          toast.show(`غير موجود في سبارك تك: ${raw}`, "error");
+          toast.show(t("غير موجود في سبارك تك: {raw}", { raw }), "error");
         } else if (r.products.length > 1) {
           setPick(r.products);
         } else {
@@ -120,56 +121,56 @@ function SetupScreen() {
         <div className="icon-tile bg-olive-soft/90 text-olive">
           <Layers size={20} />
         </div>
-        <h1 className="text-lg font-bold">تجهيز الرفوف</h1>
+        <h1 className="text-lg font-bold">{t("تجهيز الرفوف")}</h1>
         <Link href="/scan/" className="btn-soft ms-auto py-2 text-sm">
-          <ArrowRight size={16} /> الماسح
+          <ArrowRight size={16} /> {t("الماسح")}
         </Link>
       </header>
 
-      <div className={`rounded-3xl p-4 text-center shadow-[0_8px_24px_rgba(59,47,42,0.08)] ${shelf ? "bg-gradient-to-b from-[#76864f] to-olive text-white" : "glass text-amber"}`}>
+      <div className={`rounded-3xl p-4 text-center shadow-[0_8px_24px_rgba(59,47,42,0.08)] ${shelf ? "bg-olive text-onaccent" : "glass text-amber"}`}>
         {shelf ? (
           <>
-            <div className="text-sm opacity-80">الرف الحالي</div>
+            <div className="text-sm opacity-80">{t("الرف الحالي")}</div>
             <div className="ltr text-4xl font-bold">{shelf.code}</div>
-            <div className="text-sm opacity-80">امسح الأصناف واحداً تلو الآخر · امسح ملصق رف آخر للتبديل</div>
+            <div className="text-sm opacity-80">{t("امسح الأصناف واحداً تلو الآخر · امسح ملصق رف آخر للتبديل")}</div>
           </>
         ) : (
-          <div className="text-lg font-semibold">١. امسح ملصق الرف</div>
+          <div className="text-lg font-semibold">{t("١. امسح ملصق الرف")}</div>
         )}
       </div>
 
       <div className="glass grid grid-cols-2 gap-2 rounded-2xl p-1 text-sm">
         <button className={`rounded-xl py-2 font-semibold ${mode === "remaining" ? "bg-white/90 shadow" : "text-muted"}`} onClick={() => setMode("remaining")}>
-          كل الكمية غير الموزعة
+          {t("كل الكمية غير الموزعة")}
         </button>
         <button className={`rounded-xl py-2 font-semibold ${mode === "count" ? "bg-white/90 shadow" : "text-muted"}`} onClick={() => setMode("count")}>
-          عدّ قطعة بقطعة (+١)
+          {t("عدّ قطعة بقطعة (+١)")}
         </button>
       </div>
 
       <Scanner active={!pick && !edit} onDetected={onCode} className="aspect-[4/3] w-full" />
-      <ScanInput onSubmit={onCode} placeholder="أو اكتب رمز الرف / الباركود" />
+      <ScanInput onSubmit={onCode} placeholder={t("أو اكتب رمز الرف / الباركود")} />
 
       {entries.length > 0 && (
         <section className="card space-y-2">
-          <h2 className="font-semibold">على هذا الرف ({entries.length})</h2>
+          <h2 className="font-semibold">{t("على هذا الرف (")}{entries.length})</h2>
           {entries.map((e) => (
             <button key={e.key} onClick={() => setEdit(e)} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3 text-start">
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{e.product.name_ar}</span>
                 <span className="text-sm text-muted">
-                  سبارك تك: <span className="ltr">{fmtQty(e.product.total_qty)}</span>
-                  {e.product.mismatch && <span className="text-amber"> · لا يطابق</span>}
+                  {t("سبارك تك:")} <span className="ltr">{fmtQty(e.product.total_qty)}</span>
+                  {e.product.mismatch && <span className="text-amber"> {t("· لا يطابق")}</span>}
                 </span>
               </span>
               <span className="ltr text-3xl font-bold text-clay">{fmtQty(e.qtyHere)}</span>
             </button>
           ))}
-          <p className="text-center text-xs text-muted">اضغط على صنف لتعديل كميته على هذا الرف</p>
+          <p className="text-center text-xs text-muted">{t("اضغط على صنف لتعديل كميته على هذا الرف")}</p>
         </section>
       )}
 
-      <Sheet open={!!pick} onClose={() => setPick(null)} title="الباركود مسجّل لأكثر من صنف">
+      <Sheet open={!!pick} onClose={() => setPick(null)} title={t("الباركود مسجّل لأكثر من صنف")}>
         <div className="space-y-2">
           {pick?.map((p) => (
             <button
@@ -199,7 +200,7 @@ function EditSheet({ entry, onClose, onSave }: { entry: Entry; onClose: () => vo
       <div className="space-y-4">
         <QtyStepper value={qty} onChange={setQty} min={0} />
         <button className="btn-primary w-full" onClick={() => onSave(qty)}>
-          حفظ {qty === 0 && "(إزالة من الرف)"}
+          {t("حفظ")} {qty === 0 && t("(إزالة من الرف)")}
         </button>
       </div>
     </Sheet>

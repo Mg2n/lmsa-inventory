@@ -20,3 +20,6 @@ assistant/logs/
 
 # raw store photos (large, private)
 brand/store-photos/
+
+# Thmanyah font: licence forbids hosting the files publicly (repo is public)
+web/public/fonts/thmanyah/

@@ -15,6 +15,7 @@ import { errorText, supabase } from "@/lib/supabase";
 import { fmtQty } from "@/lib/format";
 import { KIND_LABEL, SLOT_BY_ID, baseSpots, isStorageCode, kindFromName, type ItemKind } from "@/lib/storeLayout";
 import type { LookupResult, Product, ProductRow } from "@/lib/types";
+import { t } from "@/lib/i18n";
 
 const PHOTO_BUCKET = "store-item-photos";
 
@@ -145,7 +146,7 @@ export default function StorePage() {
     if (edit && pending) {
       const { error } = await supabase.rpc("set_layout_slot", { p_slot: p.slotId, p_code: pending });
       if (error) return toast.show(errorText(error), "error");
-      toast.show(`تم وضع ${pending} على: ${SLOT_BY_ID[p.slotId].label}`);
+      toast.show(t("تم وضع {n} على: {slot}", { n: pending, slot: SLOT_BY_ID[p.slotId].label }));
       setPending(null);
       return loadMapping();
     }
@@ -191,7 +192,7 @@ export default function StorePage() {
     store.current?.highlight(slots, slots[0] ?? null);
     store.current?.select(null);
     setPanel({ kind: "product", product: p, places, placed });
-    if (!slots.length) toast.show("هذا الصنف ليس له مكان على المجسم بعد", "error");
+    if (!slots.length) toast.show(t("هذا الصنف ليس له مكان على المجسم بعد"), "error");
   }
 
   async function search(q: string) {
@@ -202,7 +203,7 @@ export default function StorePage() {
     const rows = (s.data as ProductRow[]) ?? [];
     if (rows.length === 1) return openItem(rows[0].itmcode);
     if (rows.length) return setPanel({ kind: "pick", rows });
-    toast.show("لم يُعثر على الصنف", "error");
+    toast.show(t("لم يُعثر على الصنف"), "error");
   }
 
   async function openItem(itmcode: string) {
@@ -218,10 +219,10 @@ export default function StorePage() {
   }
 
   async function removePlaced(item: StoreItem) {
-    if (!confirm("إزالة هذا الصنف من المجسم؟ (ستُطرح كميته من الرف المرتبط)")) return;
+    if (!confirm(t("إزالة هذا الصنف من المجسم؟ (ستُطرح كميته من الرف المرتبط)"))) return;
     const { error } = await supabase.rpc("remove_store_item", { p_id: item.id });
     if (error) return toast.show(errorText(error), "error");
-    toast.show("تمت الإزالة");
+    toast.show(t("تمت الإزالة"));
     closePanel();
     loadItems();
   }
@@ -237,7 +238,7 @@ export default function StorePage() {
     if (r?.found) return chooseProduct(r.products[0], r.matched_by === "barcode" ? code : "");
     const s = await supabase.rpc("search_products", { p_q: code, p_filter: null }).range(0, 9);
     const rows = (s.data as ProductRow[]) ?? [];
-    if (!rows.length) return toast.show("الباركود غير موجود في سبارك تك", "error");
+    if (!rows.length) return toast.show(t("الباركود غير موجود في سبارك تك"), "error");
     if (rows.length === 1) return addPick(rows[0].itmcode);
     setAdd((a) => (a ? { ...a, choices: rows, scanning: false } : a));
   }
@@ -268,7 +269,7 @@ export default function StorePage() {
         p_kind: add.kind, p_color: add.color, p_qty: add.qty, p_photo_path: path,
       });
       if (error) throw error;
-      toast.show(`تمت إضافة ${add.product.name_ar ?? add.product.itmcode}`);
+      toast.show(t("تمت إضافة {name}", { name: add.product.name_ar ?? add.product.itmcode }));
       const { data } = await supabase.from("store_items").select("slot_id,pos").eq("slot_id", add.slot);
       const used = new Set(((data as { pos: number }[]) ?? []).map((r) => r.pos));
       let next = 0;
@@ -299,33 +300,33 @@ export default function StorePage() {
         {/* top bar */}
         <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap items-start gap-2">
           <div className="glass pointer-events-auto min-w-[240px] flex-1 rounded-2xl p-1.5 sm:max-w-md">
-            <ScanInput onSubmit={search} placeholder="ابحث عن صنف: الاسم أو الباركود أو الرقم" />
+            <ScanInput onSubmit={search} placeholder={t("ابحث عن صنف: الاسم أو الباركود أو الرقم")} />
           </div>
           <div className="pointer-events-auto flex gap-2">
             <button
               className="btn-soft h-12 px-3"
-              title={mode === "walk" ? "عرض من الأعلى" : "تجوّل داخل المحل"}
+              title={mode === "walk" ? t("عرض من الأعلى") : t("تجوّل داخل المحل")}
               onClick={() => store.current?.setMode(mode === "walk" ? "bird" : "walk")}
             >
               {mode === "walk" ? <MapIcon size={18} /> : <Footprints size={18} />}
-              <span className="hidden sm:inline">{mode === "walk" ? "من الأعلى" : "تجوّل"}</span>
+              <span className="hidden sm:inline">{mode === "walk" ? t("من الأعلى") : t("تجوّل")}</span>
             </button>
-            <button className="btn-soft h-12 w-12 p-0" title={mode === "walk" ? "العودة للمدخل" : "العرض الكامل"} onClick={() => store.current?.resetView()}>
+            <button className="btn-soft h-12 w-12 p-0" title={mode === "walk" ? t("العودة للمدخل") : t("العرض الكامل")} onClick={() => store.current?.resetView()}>
               <RotateCcw size={18} />
             </button>
-            <button className="btn-soft h-12 w-12 p-0" title="رموز الرفوف" onClick={() => setLabels((v) => !v)}>
+            <button className="btn-soft h-12 w-12 p-0" title={t("رموز الرفوف")} onClick={() => setLabels((v) => !v)}>
               {labels ? <Eye size={18} /> : <EyeOff size={18} />}
             </button>
             {isAdmin && (
               <button
                 className={`h-12 px-3 ${edit ? "btn-primary" : "btn-soft"}`}
-                title="تحديد أماكن الرفوف"
+                title={t("تحديد أماكن الرفوف")}
                 onClick={() => {
                   setEdit((v) => !v);
                   setPending(null);
                 }}
               >
-                <PencilRuler size={18} /> <span className="hidden sm:inline">تحديد الرفوف</span>
+                <PencilRuler size={18} /> <span className="hidden sm:inline">{t("تحديد الرفوف")}</span>
               </button>
             )}
           </div>
@@ -338,13 +339,13 @@ export default function StorePage() {
               <MapPinned size={16} className="text-clay" />
               {pending ? (
                 <>
-                  اضغط على المكان في المجسم لوضع <b className="ltr">{pending}</b>
+                  {t("اضغط على المكان في المجسم لوضع")} <b className="ltr">{pending}</b>
                   <button className="ms-auto text-muted" onClick={() => setPending(null)}>
-                    إلغاء
+                    {t("إلغاء")}
                   </button>
                 </>
               ) : (
-                "اختر رمز رف ثم اضغط مكانه في المجسم (يمكن نقل الرموز الموجودة أيضاً)"
+                t("اختر رمز رف ثم اضغط مكانه في المجسم (يمكن نقل الرموز الموجودة أيضاً)")
               )}
             </div>
             <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
@@ -352,14 +353,14 @@ export default function StorePage() {
                 <button
                   key={c}
                   onClick={() => setPending(c)}
-                  className={`ltr chip ${pending === c ? "bg-clay text-white" : slotOf[c] ? "bg-white/70 text-muted" : "bg-amber-soft text-amber"}`}
-                  title={slotOf[c] ? SLOT_BY_ID[slotOf[c]]?.label : "غير محدد على المجسم"}
+                  className={`ltr chip ${pending === c ? "bg-clay text-onaccent" : slotOf[c] ? "bg-white/70 text-muted" : "bg-amber-soft text-amber"}`}
+                  title={slotOf[c] ? SLOT_BY_ID[slotOf[c]]?.label : t("غير محدد على المجسم")}
                 >
                   {c}
                 </button>
               ))}
             </div>
-            {unplaced.length > 0 && <div className="mt-1 text-xs text-amber">بالأصفر: {unplaced.length} رمز لم يُحدد مكانه بعد</div>}
+            {unplaced.length > 0 && <div className="mt-1 text-xs text-amber">{t("بالأصفر:")} {unplaced.length} {t("رمز لم يُحدد مكانه بعد")}</div>}
           </div>
         )}
 
@@ -367,17 +368,17 @@ export default function StorePage() {
         {mode === "walk" && (
           <div dir="ltr" className={`absolute bottom-3 right-3 grid grid-cols-3 gap-1.5 ${panel.kind !== "none" ? "max-sm:hidden" : ""}`}>
             <span />
-            <button className="btn-soft h-12 w-12 p-0" aria-label="للأمام" onClick={() => walk("forward")}>
+            <button className="btn-soft h-12 w-12 p-0" aria-label={t("للأمام")} onClick={() => walk("forward")}>
               <ArrowUp size={20} />
             </button>
             <span />
-            <button className="btn-soft h-12 w-12 p-0" aria-label="يسار" onClick={() => walk("left")}>
+            <button className="btn-soft h-12 w-12 p-0" aria-label={t("يسار")} onClick={() => walk("left")}>
               <ArrowLeft size={20} />
             </button>
-            <button className="btn-soft h-12 w-12 p-0" aria-label="للخلف" onClick={() => walk("back")}>
+            <button className="btn-soft h-12 w-12 p-0" aria-label={t("للخلف")} onClick={() => walk("back")}>
               <ArrowDown size={20} />
             </button>
-            <button className="btn-soft h-12 w-12 p-0" aria-label="يمين" onClick={() => walk("right")}>
+            <button className="btn-soft h-12 w-12 p-0" aria-label={t("يمين")} onClick={() => walk("right")}>
               <ArrowRight size={20} />
             </button>
           </div>
@@ -386,7 +387,7 @@ export default function StorePage() {
         {/* info panel */}
         {panel.kind !== "none" && (
           <div className="glass absolute inset-x-3 bottom-3 max-h-[48%] overflow-y-auto rounded-3xl bg-white/80 p-4 sm:inset-x-auto sm:end-3 sm:w-96">
-            <button className="absolute end-3 top-3 grid h-8 w-8 place-items-center rounded-xl bg-white/70 text-muted" onClick={closePanel} aria-label="إغلاق">
+            <button className="absolute end-3 top-3 grid h-8 w-8 place-items-center rounded-xl bg-white/70 text-muted" onClick={closePanel} aria-label={t("إغلاق")}>
               <X size={16} />
             </button>
 
@@ -396,7 +397,7 @@ export default function StorePage() {
                   <Package size={18} className="text-clay" />
                   <div className="min-w-0">
                     <div className="truncate font-bold">{panel.product.name_ar}</div>
-                    <div className="ltr text-start text-xs text-muted">{panel.product.itmcode} · في سبارك تك {fmtQty(panel.product.total_qty)}</div>
+                    <div className="ltr text-start text-xs text-muted">{panel.product.itmcode} {t("· في سبارك تك")} {fmtQty(panel.product.total_qty)}</div>
                   </div>
                 </div>
                 {panel.placed.map((i) => (
@@ -417,20 +418,20 @@ export default function StorePage() {
                     <div className="min-w-0 flex-1">
                       <div className="ltr text-start font-bold">{p.code}</div>
                       <div className="truncate text-xs text-muted">
-                        {isStorageCode(p.code) ? "في المستودع" : p.slot ? SLOT_BY_ID[p.slot].label : "لم يُحدد مكانه على المجسم بعد"}
+                        {isStorageCode(p.code) ? t("في المستودع") : p.slot ? SLOT_BY_ID[p.slot].label : t("لم يُحدد مكانه على المجسم بعد")}
                       </div>
                     </div>
                     <span className="ltr text-xl font-bold text-clay">{fmtQty(p.qty)}</span>
                     {p.slot && <Crosshair size={16} className="text-muted" />}
                   </button>
                 ))}
-                {panel.places.length === 0 && panel.placed.length === 0 && <p className="text-sm text-muted">لا يوجد مكان مسجّل لهذا الصنف.</p>}
+                {panel.places.length === 0 && panel.placed.length === 0 && <p className="text-sm text-muted">{t("لا يوجد مكان مسجّل لهذا الصنف.")}</p>}
               </div>
             )}
 
             {panel.kind === "pick" && (
               <div className="space-y-1.5">
-                <div className="pe-8 font-semibold">اختر الصنف</div>
+                <div className="pe-8 font-semibold">{t("اختر الصنف")}</div>
                 {panel.rows.map((r) => (
                   <button key={r.itmcode} onClick={() => openItem(r.itmcode)} className="flex w-full items-center justify-between rounded-2xl bg-white/80 px-3 py-2 text-start">
                     <span className="truncate">
@@ -449,15 +450,15 @@ export default function StorePage() {
                   <div className="text-sm text-muted">
                     {panel.code ? (
                       <>
-                        الرف <b className="ltr text-ink">{panel.code}</b> · {slotItems(panel.slot).length} صنف على المجسم
+                        {t("الرف")} <b className="ltr text-ink">{panel.code}</b> · {slotItems(panel.slot).length} {t("صنف على المجسم")}
                       </>
                     ) : (
-                      <>لم يُحدد رمز رف لهذا المكان · {slotItems(panel.slot).length} صنف على المجسم</>
+                      <>{t("لم يُحدد رمز رف لهذا المكان ·")} {slotItems(panel.slot).length} {t("صنف على المجسم")}</>
                     )}
                   </div>
                 </div>
                 <button className="btn-primary w-full py-2.5" onClick={() => startAdd(panel.slot, nextFreePos(items, panel.slot))}>
-                  <Plus size={18} /> إضافة صنف هنا
+                  <Plus size={18} /> {t("إضافة صنف هنا")}
                 </button>
                 {slotItems(panel.slot).map((i) => (
                   <button key={i.id} onClick={() => openPlaced(i)} className="flex w-full items-center gap-3 rounded-2xl bg-white/80 px-3 py-2 text-start">
@@ -470,7 +471,7 @@ export default function StorePage() {
                 ))}
                 {panel.shelf.length > 0 && (
                   <>
-                    <div className="pt-1 text-xs font-semibold text-muted">مسجّل على الرف {panel.code}</div>
+                    <div className="pt-1 text-xs font-semibold text-muted">{t("مسجّل على الرف")} {panel.code}</div>
                     {panel.shelf.map((i) => (
                       <button key={i.itmcode} onClick={() => openItem(i.itmcode)} className="flex w-full items-center justify-between rounded-2xl bg-white/60 px-3 py-2 text-start text-sm">
                         <span className="truncate">
@@ -483,7 +484,7 @@ export default function StorePage() {
                 )}
                 {isAdmin && edit && panel.code && (
                   <button className="btn-soft w-full py-2 text-sm" onClick={() => clearSlot(panel.slot)}>
-                    إزالة الرمز من هذا المكان
+                    {t("إزالة الرمز من هذا المكان")}
                   </button>
                 )}
               </div>
@@ -500,25 +501,25 @@ export default function StorePage() {
                 </div>
                 {panel.photo ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={panel.photo} alt="صورة الصنف" className="h-44 w-full rounded-2xl object-cover" />
+                  <img src={panel.photo} alt={t("صورة الصنف")} className="h-44 w-full rounded-2xl object-cover" />
                 ) : panel.item.photo_path ? (
                   <div className="h-44 w-full animate-pulse rounded-2xl bg-white/70" />
                 ) : null}
                 <div className="grid grid-cols-2 gap-2 text-sm">
                   <div className="rounded-2xl bg-white/80 px-3 py-2">
-                    <div className="text-xs text-muted">الباركود</div>
+                    <div className="text-xs text-muted">{t("الباركود")}</div>
                     <div className="ltr text-start font-bold">{panel.item.barcode ?? panel.product?.barcodes[0]?.barcode ?? "—"}</div>
                   </div>
                   <div className="rounded-2xl bg-white/80 px-3 py-2">
-                    <div className="text-xs text-muted">رقم الصنف</div>
+                    <div className="text-xs text-muted">{t("رقم الصنف")}</div>
                     <div className="ltr text-start font-bold">{panel.item.itmcode}</div>
                   </div>
                   <div className="rounded-2xl bg-white/80 px-3 py-2">
-                    <div className="text-xs text-muted">الكمية هنا</div>
+                    <div className="text-xs text-muted">{t("الكمية هنا")}</div>
                     <div className="ltr text-start text-xl font-bold text-clay">{fmtQty(panel.item.qty)}</div>
                   </div>
                   <div className="rounded-2xl bg-white/80 px-3 py-2">
-                    <div className="text-xs text-muted">الكمية في سبارك تك</div>
+                    <div className="text-xs text-muted">{t("الكمية في سبارك تك")}</div>
                     <div className="ltr text-start text-xl font-bold">{panel.product ? fmtQty(panel.product.total_qty) : "…"}</div>
                   </div>
                 </div>
@@ -526,10 +527,10 @@ export default function StorePage() {
                   <MapPin size={14} className="me-1 inline text-clay" />
                   {SLOT_BY_ID[panel.item.slot_id]?.label}
                   {mapping[panel.item.slot_id] && <span className="ltr ms-1 font-bold">({mapping[panel.item.slot_id]})</span>}
-                  <div className="text-xs text-muted">أُضيف {new Date(panel.item.created_at).toLocaleDateString("ar-SA-u-nu-latn", { day: "numeric", month: "long" })}</div>
+                  <div className="text-xs text-muted">{t("أُضيف")} {new Date(panel.item.created_at).toLocaleDateString("ar-SA-u-nu-latn", { day: "numeric", month: "long" })}</div>
                 </div>
                 <button className="btn-soft w-full py-2 text-sm text-red-700" onClick={() => removePlaced(panel.item)}>
-                  <Trash2 size={16} /> إزالة من المجسم
+                  <Trash2 size={16} /> {t("إزالة من المجسم")}
                 </button>
               </div>
             )}
@@ -538,8 +539,8 @@ export default function StorePage() {
       </div>
       <p className="text-center text-xs text-muted">
         {mode === "walk"
-          ? "الأسهم للتجوّل · اسحب للنظر حولك · اضغط المكان الزجاجي الفارغ لإضافة صنف · اضغط أي صنف لرؤية تفاصيله"
-          : "اسحب للتدوير · قرّب بإصبعين أو بعجلة الفأرة · اضغط أي رف أو صنف"}
+          ? t("الأسهم للتجوّل · اسحب للنظر حولك · اضغط المكان الزجاجي الفارغ لإضافة صنف · اضغط أي صنف لرؤية تفاصيله")
+          : t("اسحب للتدوير · قرّب بإصبعين أو بعجلة الفأرة · اضغط أي رف أو صنف")}
       </p>
 
       {/* add an item to a spot */}
@@ -549,28 +550,28 @@ export default function StorePage() {
           setAdd(null);
           store.current?.select(null);
         }}
-        title="إضافة صنف إلى المجسم"
+        title={t("إضافة صنف إلى المجسم")}
       >
         {add && (
           <div className="space-y-3">
             <div className="rounded-2xl bg-white/70 px-3 py-2 text-sm">
               <MapPin size={14} className="me-1 inline text-clay" />
-              {SLOT_BY_ID[add.slot]?.label} · مكان {add.pos + 1}
+              {SLOT_BY_ID[add.slot]?.label} {t("· مكان")} {add.pos + 1}
             </div>
 
             {!add.product ? (
               <>
-                <div className="font-semibold">١. صوّر باركود الصنف</div>
+                <div className="font-semibold">{t("١. صوّر باركود الصنف")}</div>
                 {add.scanning ? (
                   <div className="overflow-hidden rounded-2xl">
                     <Scanner active onDetected={addLookup} className="aspect-[4/3] w-full" />
                   </div>
                 ) : (
                   <button className="btn-soft w-full py-3" onClick={() => setAdd({ ...add, scanning: true })}>
-                    <ScanLine size={18} /> تشغيل الكاميرا
+                    <ScanLine size={18} /> {t("تشغيل الكاميرا")}
                   </button>
                 )}
-                <ScanInput onSubmit={addLookup} placeholder="أو اكتب الباركود / رقم الصنف / الاسم" />
+                <ScanInput onSubmit={addLookup} placeholder={t("أو اكتب الباركود / رقم الصنف / الاسم")} />
                 {add.choices.map((r) => (
                   <button key={r.itmcode} onClick={() => addPick(r.itmcode)} className="flex w-full items-center justify-between rounded-2xl bg-white/80 px-3 py-2 text-start">
                     <span className="truncate">
@@ -586,35 +587,35 @@ export default function StorePage() {
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-bold">{add.product.name_ar}</div>
                     <div className="ltr text-start text-xs text-muted">
-                      {add.barcode || add.product.itmcode} · في سبارك تك {fmtQty(add.product.total_qty)}
+                      {add.barcode || add.product.itmcode} {t("· في سبارك تك")} {fmtQty(add.product.total_qty)}
                     </div>
                   </div>
                   <button className="text-sm text-muted" onClick={() => setAdd({ ...add, product: null, scanning: true })}>
-                    تغيير
+                    {t("تغيير")}
                   </button>
                 </div>
 
                 <div className="font-semibold">
                   <Camera size={16} className="me-1 inline text-clay" />
-                  ٢. صوّر القطعة نفسها (لأخذ لونها)
+                  {t("٢. صوّر القطعة نفسها (لأخذ لونها)")}
                 </div>
                 <PhotoPicker file={add.file} onChange={addPhoto} compact />
 
                 <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-sm">
-                  <span className="text-muted">اللون</span>
+                  <span className="text-muted">{t("اللون")}</span>
                   <label className="flex items-center gap-2">
                     <input type="color" value={add.color} onChange={(e) => setAdd({ ...add, color: e.target.value })} className="h-9 w-14 cursor-pointer rounded-lg border border-black/10 bg-transparent" />
                     <span className="ltr text-xs text-muted">{add.color}</span>
                   </label>
-                  <span className="text-muted">النوع</span>
+                  <span className="text-muted">{t("النوع")}</span>
                   <div className="flex flex-wrap gap-1.5">
                     {(Object.keys(KIND_LABEL) as ItemKind[]).map((k) => (
-                      <button key={k} onClick={() => setAdd({ ...add, kind: k })} className={`chip ${add.kind === k ? "bg-clay text-white" : "bg-white/70"}`}>
+                      <button key={k} onClick={() => setAdd({ ...add, kind: k })} className={`chip ${add.kind === k ? "bg-clay text-onaccent" : "bg-white/70"}`}>
                         {KIND_LABEL[k]}
                       </button>
                     ))}
                   </div>
-                  <span className="text-muted">الكمية</span>
+                  <span className="text-muted">{t("الكمية")}</span>
                   <input
                     type="number"
                     inputMode="numeric"
@@ -627,13 +628,13 @@ export default function StorePage() {
 
                 <div className="flex gap-2 pt-1">
                   <button className="btn-primary flex-1 py-3" disabled={!add.file || add.saving} onClick={() => saveAdd(false)}>
-                    {add.saving ? "جارٍ الحفظ…" : "حفظ"}
+                    {add.saving ? t("جارٍ الحفظ…") : t("حفظ")}
                   </button>
                   <button className="btn-soft flex-1 py-3" disabled={!add.file || add.saving} onClick={() => saveAdd(true)}>
-                    <Plus size={16} /> حفظ وإضافة آخر
+                    <Plus size={16} /> {t("حفظ وإضافة آخر")}
                   </button>
                 </div>
-                {!add.file && <p className="text-center text-xs text-amber">الصورة مطلوبة قبل الحفظ</p>}
+                {!add.file && <p className="text-center text-xs text-amber">{t("الصورة مطلوبة قبل الحفظ")}</p>}
               </>
             )}
           </div>

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, RefreshCw } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { t } from "@/lib/i18n";
 
 const BUCKET = "new-item-photos";
 
@@ -64,9 +65,9 @@ export function PhotoPicker({ file, onChange, compact = false }: { file: File | 
       {preview ? (
         <div className="relative overflow-hidden rounded-2xl border border-white/80">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={preview} alt="صورة الصنف" className={`w-full object-cover ${compact ? "h-32" : "h-48"}`} />
+          <img src={preview} alt={t("صورة الصنف")} className={`w-full object-cover ${compact ? "h-32" : "h-48"}`} />
           <button type="button" onClick={() => ref.current?.click()} className="btn-soft absolute bottom-2 start-2 px-3 py-1.5 text-sm">
-            <RefreshCw size={15} /> تغيير الصورة
+            <RefreshCw size={15} /> {t("تغيير الصورة")}
           </button>
         </div>
       ) : (
@@ -76,8 +77,8 @@ export function PhotoPicker({ file, onChange, compact = false }: { file: File | 
           className={`flex w-full flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-clay/40 bg-clay-soft/40 text-clay-dark ${compact ? "py-4" : "py-7"}`}
         >
           <Camera size={compact ? 24 : 30} />
-          <span className="font-semibold">صوّر الصنف</span>
-          <span className="text-xs text-muted">الصورة مطلوبة</span>
+          <span className="font-semibold">{t("صوّر الصنف")}</span>
+          <span className="text-xs text-muted">{t("الصورة مطلوبة")}</span>
         </button>
       )}
     </div>

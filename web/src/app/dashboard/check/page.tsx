@@ -5,6 +5,7 @@ import { ScanInput } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import { fmtQty } from "@/lib/format";
 import type { LookupResult, Product, StockRow } from "@/lib/types";
+import { t } from "@/lib/i18n";
 
 const COLS: [keyof StockRow, string, "+" | "-"][] = [
   ["beginqty", "BEGINQTY", "+"],
@@ -56,15 +57,15 @@ export default function CheckPage() {
   return (
     <div className="space-y-4">
       <div className="card space-y-2">
-        <h2 className="font-bold">التحقق من معادلة الكمية</h2>
+        <h2 className="font-bold">{t("التحقق من معادلة الكمية")}</h2>
         <p className="ltr text-start text-sm text-muted">
           qty = BEGINQTY + PURCHQTY − SALEQTY − PURCHRTN + SALERTN + INQTY − OUTQTY &nbsp;(RESERVQTY shown separately)
         </p>
-        <p className="text-sm text-muted">القيم هي مجموع صفوف ITEMSMASTER لكل مستودع، والمحسوبة تجمع مستودع المحل فقط (الصفوف الباهتة لا تُحسب). افتح نفس الصنف في سبارك تك، واكتب الكمية الظاهرة هناك للمقارنة. جرّب عدة أصناف قبل الاعتماد على الرقم.</p>
-        <ScanInput onSubmit={load} placeholder="امسح أو اكتب باركود / رقم صنف" autoFocus />
+        <p className="text-sm text-muted">{t("القيم هي مجموع صفوف ITEMSMASTER لكل مستودع، والمحسوبة تجمع مستودع المحل فقط (الصفوف الباهتة لا تُحسب). افتح نفس الصنف في سبارك تك، واكتب الكمية الظاهرة هناك للمقارنة. جرّب عدة أصناف قبل الاعتماد على الرقم.")}</p>
+        <ScanInput onSubmit={load} placeholder={t("امسح أو اكتب باركود / رقم صنف")} autoFocus />
       </div>
 
-      {notFound && <p className="card text-danger">غير موجود في سبارك تك</p>}
+      {notFound && <p className="card text-danger">{t("غير موجود في سبارك تك")}</p>}
 
       {product && (
         <div className="card space-y-4">
@@ -110,15 +111,15 @@ export default function CheckPage() {
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-3xl bg-olive-soft p-4 text-center">
-              <div className="text-sm text-muted">المحسوبة</div>
+              <div className="text-sm text-muted">{t("المحسوبة")}</div>
               <div className="ltr text-5xl font-bold text-olive">{fmtQty(total)}</div>
             </div>
             <label className="rounded-3xl bg-sand p-4 text-center">
-              <div className="text-sm text-muted">الظاهرة في سبارك تك</div>
+              <div className="text-sm text-muted">{t("الظاهرة في سبارك تك")}</div>
               <input className="input ltr mt-1 text-center text-3xl font-bold" inputMode="decimal" value={spark} onChange={(e) => setSpark(e.target.value)} />
             </label>
             <div className={`rounded-3xl p-4 text-center ${diff == null ? "bg-sand" : diff === 0 ? "bg-olive-soft" : "bg-danger-soft"}`}>
-              <div className="text-sm text-muted">الفرق</div>
+              <div className="text-sm text-muted">{t("الفرق")}</div>
               <div className="ltr text-5xl font-bold">{diff == null ? "—" : diff === 0 ? "✓" : fmtQty(diff)}</div>
             </div>
           </div>

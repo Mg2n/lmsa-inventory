@@ -5,6 +5,8 @@ import { CheckCircle2, CircleAlert, RefreshCw, Search, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { minutesSince, timeAgo } from "@/lib/format";
 import type { LastSync, Location } from "@/lib/types";
+import { initials } from "@/components/nav";
+import { t } from "@/lib/i18n";
 
 /** Bottom sheet on phones, centered dialog on wider screens. */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
@@ -16,14 +18,14 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/30 backdrop-blur-sm sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-scrim/45 backdrop-blur-sm sm:items-center" onClick={onClose}>
       <div
         className="glass max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white/85 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-xl font-bold">{title}</h2>
-          <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-xl bg-sand/80 text-muted" aria-label="إغلاق">
+          <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-xl bg-sand/80 text-muted" aria-label={t("إغلاق")}>
             <X size={18} />
           </button>
         </div>
@@ -40,7 +42,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
 export function ScanInput({
   onSubmit,
   onChange,
-  placeholder = "امسح أو اكتب الباركود / رقم الصنف / الاسم",
+  placeholder = t("امسح أو اكتب الباركود / رقم الصنف / الاسم"),
   autoFocus = false,
   clearOnSubmit = true,
   className = "",
@@ -89,7 +91,7 @@ export function ScanInput({
       />
       </div>
       <button className="btn-primary shrink-0" type="submit">
-        بحث
+        {t("بحث")}
       </button>
     </form>
   );
@@ -104,10 +106,10 @@ export function useLastSync(pollMs = 60000) {
         if (alive) setSync((data as LastSync) ?? null);
       });
     load();
-    const t = setInterval(load, pollMs);
+    const iv = setInterval(load, pollMs);
     return () => {
       alive = false;
-      clearInterval(t);
+      clearInterval(iv);
     };
   }, [pollMs]);
   return sync;
@@ -119,9 +121,9 @@ export function SyncBadge({ sync }: { sync: LastSync | null }) {
   const m = minutesSince(sync?.last_ok_at);
   const stale = m == null || m >= STALE_MINUTES;
   return (
-    <span className={`chip whitespace-nowrap ${stale ? "bg-danger-soft/90 text-danger" : "bg-olive-soft/90 text-olive"}`} title="آخر مزامنة ناجحة مع سبارك تك">
+    <span className={`chip whitespace-nowrap ${stale ? "bg-danger-soft/90 text-danger" : "bg-olive-soft/90 text-olive"}`} title={t("آخر مزامنة ناجحة مع سبارك تك")}>
       <RefreshCw size={14} />
-      <span className="hidden sm:inline">مزامنة:</span> {timeAgo(sync?.last_ok_at)}
+      <span className="hidden sm:inline">{t("مزامنة:")}</span> {timeAgo(sync?.last_ok_at)}
     </span>
   );
 }
@@ -143,7 +145,7 @@ export function Toast({ message, tone = "ok" }: { message: string | null; tone?:
   if (!message) return null;
   return (
     <div
-      className={`no-print fixed inset-x-4 top-4 z-50 mx-auto flex max-w-md items-center justify-center gap-2 rounded-2xl px-4 py-3 text-center font-semibold text-white shadow-[0_12px_30px_rgba(59,47,42,0.25)] backdrop-blur ${
+      className={`no-print fixed inset-x-4 top-4 z-50 mx-auto flex max-w-md items-center justify-center gap-2 rounded-2xl px-4 py-3 text-center font-semibold text-onaccent shadow-[0_12px_30px_rgba(59,47,42,0.25)] backdrop-blur ${
         tone === "ok" ? "bg-olive/95" : "bg-danger/95"
       }`}
     >
@@ -162,4 +164,9 @@ export function useToast() {
     timer.current = setTimeout(() => setState({ message: null, tone }), 2600);
   };
   return { ...state, show };
+}
+
+/** Orange initials circle used for the signed-in user. */
+export function Avatar({ name, className = "h-9 w-9 text-sm" }: { name: string | null | undefined; className?: string }) {
+  return <span className={`grid shrink-0 place-items-center rounded-full bg-clay font-bold text-onaccent ${className}`}>{initials(name)}</span>;
 }

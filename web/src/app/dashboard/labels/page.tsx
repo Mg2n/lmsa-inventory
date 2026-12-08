@@ -4,6 +4,7 @@ import { Suspense, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import JsBarcode from "jsbarcode";
 import { useLocations } from "@/components/ui";
+import { t } from "@/lib/i18n";
 
 /** Printable shelf labels with a Code 128 barcode of the location code. */
 export default function LabelsPage() {
@@ -24,9 +25,9 @@ function Labels() {
     <div>
       <div className="no-print mb-4 flex items-center gap-3">
         <button className="btn-primary" onClick={() => window.print()}>
-          🖨️ طباعة
+          {t("🖨️ طباعة")}
         </button>
-        <span className="text-muted">{codes.length} ملصق · ورق A4، ٣ ملصقات في الصف</span>
+        <span className="text-muted">{codes.length} {t("ملصق · ورق A4، ٣ ملصقات في الصف")}</span>
       </div>
       <div className="grid grid-cols-3 gap-3 print:gap-2">
         {codes.map((c) => (

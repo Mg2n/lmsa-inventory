@@ -1,8 +1,9 @@
 const num = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+import { t } from "@/lib/i18n";
 const money = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export const fmtQty = (n: number | null | undefined) => num.format(Number(n ?? 0));
-export const fmtPrice = (n: number | null | undefined) => (n == null ? "—" : `${money.format(Number(n))} ر.س`);
+export const fmtPrice = (n: number | null | undefined) => (n == null ? "—" : t("{n} ر.س", { n: money.format(Number(n)) }));
 
 export function minutesSince(iso: string | null | undefined): number | null {
   if (!iso) return null;
@@ -11,12 +12,12 @@ export function minutesSince(iso: string | null | undefined): number | null {
 
 export function timeAgo(iso: string | null | undefined): string {
   const m = minutesSince(iso);
-  if (m == null) return "لم تتم مزامنة بعد";
-  if (m < 1) return "الآن";
-  if (m < 60) return `قبل ${m} دقيقة`;
+  if (m == null) return t("لم تتم مزامنة بعد");
+  if (m < 1) return t("الآن");
+  if (m < 60) return t("قبل {m} دقيقة", { m });
   const h = Math.floor(m / 60);
-  if (h < 24) return `قبل ${h} ساعة`;
-  return `قبل ${Math.floor(h / 24)} يوم`;
+  if (h < 24) return t("قبل {h} ساعة", { h });
+  return t("قبل {d} يوم", { d: Math.floor(h / 24) });
 }
 
 export function fmtDateTime(iso: string | null | undefined): string {

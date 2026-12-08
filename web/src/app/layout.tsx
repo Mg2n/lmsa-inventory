@@ -3,6 +3,7 @@ import { IBM_Plex_Sans_Arabic } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/components/AuthProvider";
 import { UpdateBanner } from "@/components/UpdateBanner";
+import { PREFS_BOOT, PrefsProvider } from "@/components/Prefs";
 
 const arabic = IBM_Plex_Sans_Arabic({
   subsets: ["arabic", "latin"],
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#fbf6ee",
+  themeColor: "#f4f4f2",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -28,11 +29,16 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl" className={arabic.variable}>
+    <html lang="ar" dir="rtl" className={arabic.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: PREFS_BOOT }} />
+      </head>
       <body className="min-h-dvh antialiased">
         <AuthProvider>
-          {children}
-          <UpdateBanner />
+          <PrefsProvider>
+            {children}
+            <UpdateBanner />
+          </PrefsProvider>
         </AuthProvider>
       </body>
     </html>

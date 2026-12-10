@@ -5,6 +5,8 @@ export interface Profile {
   email: string | null;
   full_name: string | null;
   role: Role;
+  /** branch the account works in (Spark Tech warehouse number) */
+  whsno: string;
   created_at?: string;
 }
 

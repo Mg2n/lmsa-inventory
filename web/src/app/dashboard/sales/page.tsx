@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Package, Receipt, ShoppingBag, TrendingUp, Undo2, Wallet, type LucideIcon } from "lucide-react";
-import { RequireStaff } from "@/components/AuthProvider";
+import { RequireStaff, useAuth } from "@/components/AuthProvider";
+import { NoSalesNote } from "@/components/NoSalesNote";
 import { ScanInput } from "@/components/ui";
+import { branchLabel, useBranches } from "@/lib/branches";
 import { errorText, supabase } from "@/lib/supabase";
 import { businessToday, fmtPrice, fmtQty } from "@/lib/format";
 import type { LookupResult } from "@/lib/types";
@@ -97,10 +99,12 @@ function Sales() {
   const [preset, setPreset] = useState<Preset>("today");
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today); // inclusive
-  const [whsno, setWhsno] = useState("");
+  const { profile } = useAuth();
+  const [whsno, setWhsno] = useState(profile?.whsno ?? "");
   const [gltype, setGltype] = useState("");
   const [item, setItem] = useState<{ itmcode: string; name: string | null } | null>(null);
   const [warehouses, setWarehouses] = useState<{ whsno: string; name: string | null }[]>([]);
+  const { branches } = useBranches();
   const [data, setData] = useState<SalesResult | null>(null);
   const [bills, setBills] = useState<Bill[]>([]);
   const [open, setOpen] = useState<string | null>(null);
@@ -166,6 +170,7 @@ function Sales() {
 
   return (
     <div className="space-y-4">
+      <NoSalesNote whsno={whsno} />
       {/* filters */}
       <div className="card space-y-3">
         <div className="flex flex-wrap gap-2">
@@ -192,6 +197,7 @@ function Sales() {
             {t("الفرع / المستودع")}
             <select className="input mt-1" value={whsno} onChange={(e) => setWhsno(e.target.value)}>
               <option value="">{t("الكل")}</option>
+              {whsno && !warehouses.some((w) => w.whsno === whsno) && <option value={whsno}>{branchLabel(whsno, branches?.find((b) => b.whsno === whsno)?.name)}</option>}
               {warehouses.map((w) => (
                 <option key={w.whsno} value={w.whsno}>
                   {w.whsno} — {w.name ?? t("مستودع {n}", { n: w.whsno })}

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  Store,
   AlertTriangle,
   ArrowUpLeft,
   ArrowUpRight,
@@ -18,8 +19,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
+import { NoSalesNote } from "@/components/NoSalesNote";
 import { AreaChart, Delta, Donut, Heatmap, MiniBars, Sparkline } from "@/components/charts";
 import { businessToday, fmtPrice, fmtQty } from "@/lib/format";
+import { branchLabel, useBranches } from "@/lib/branches";
 import { supabase } from "@/lib/supabase";
 import { isEn, t } from "@/lib/i18n";
 
@@ -160,8 +163,9 @@ export default function OverviewPage() {
   const { isAdmin, profile } = useAuth();
   const who = profile?.full_name || profile?.email?.replace(/@.*/, "") || "";
   const [period, setPeriod] = useState<Period>("30d");
-  const [whs, setWhs] = useState("");
-  const [warehouses, setWarehouses] = useState<{ whsno: string; name: string | null }[]>([]);
+  const whs = profile?.whsno ?? ""; // the branch picked in the profile page
+  const { branches } = useBranches();
+  const branch = branches?.find((b) => b.whsno === whs);
   const [data, setData] = useState<Overview | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [bills, setBills] = useState<{ total: number; net: number; bills: Bill[] } | null>(null);
@@ -170,9 +174,7 @@ export default function OverviewPage() {
 
   useEffect(() => {
     supabase.rpc("product_counts").then(({ data }) => setCounts((data as Record<string, number>) ?? {}));
-    if (!isAdmin) return;
-    supabase.rpc("sales_warehouses").then(({ data }) => setWarehouses((data as { whsno: string; name: string | null }[]) ?? []));
-  }, [isAdmin]);
+  }, []);
 
   // bills section: the whole period, or one weekday + hour picked on the peak-hours grid
   useEffect(() => {
@@ -283,18 +285,14 @@ export default function OverviewPage() {
 
       {isAdmin && (
         <>
+          <NoSalesNote whsno={whs} />
           {/* filters */}
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="me-auto text-lg">{t("نشاط المبيعات")}</h2>
-            {warehouses.length > 1 && (
-              <select className="input w-auto py-2 text-sm" value={whs} onChange={(e) => setWhs(e.target.value)}>
-                <option value="">{t("كل الفروع")}</option>
-                {warehouses.map((w) => (
-                  <option key={w.whsno} value={w.whsno}>
-                    {w.name ?? t("مستودع {n}", { n: w.whsno })}
-                  </option>
-                ))}
-              </select>
+            {branch && (
+              <Link href="/dashboard/profile/" className="chip bg-sand text-ink">
+                <Store size={14} className="text-clay" /> {branchLabel(branch.whsno, branch.name)}
+              </Link>
             )}
             <Seg value={period} options={periodLabel} onChange={setPeriod} />
           </div>

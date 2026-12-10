@@ -1,9 +1,12 @@
 "use client";
 
-import { Check, Info, Languages, LogOut, Mail, Monitor, Moon, ShieldCheck, Sun, RefreshCw, type LucideIcon } from "lucide-react";
+import { useState } from "react";
+import { Check, Info, Languages, LogOut, Mail, Monitor, Moon, ShieldCheck, Store, Sun, RefreshCw, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { usePrefs, type Theme } from "@/components/Prefs";
-import { Avatar, useLastSync } from "@/components/ui";
+import { Avatar, Toast, useLastSync, useToast } from "@/components/ui";
+import { branchLabel, useBranches } from "@/lib/branches";
+import { errorText, supabase } from "@/lib/supabase";
 import { fmtDateTime, timeAgo } from "@/lib/format";
 import type { Lang } from "@/lib/i18n";
 import { t } from "@/lib/i18n";
@@ -45,6 +48,67 @@ function Choice<T extends string>({ value, options, onChange }: { value: T; opti
   );
 }
 
+/** Admins switch the branch they work in; employees only see theirs. */
+function BranchCard() {
+  const { profile, isAdmin } = useAuth();
+  const { branches } = useBranches();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const mine = profile?.whsno ?? "";
+  const current = branches?.find((b) => b.whsno === mine);
+
+  async function pick(whsno: string) {
+    if (!profile || whsno === mine) return;
+    setBusy(true);
+    const { error } = await supabase.rpc("set_user_branch", { p_user_id: profile.id, p_whsno: whsno });
+    if (error) {
+      setBusy(false);
+      return toast.show(errorText(error), "error");
+    }
+    location.reload(); // every page follows the branch
+  }
+
+  return (
+    <div className="card space-y-3">
+      <Toast message={toast.message} tone={toast.tone} />
+      <div className="flex items-center gap-3">
+        <span className="icon-tile bg-clay-soft text-clay">
+          <Store size={19} />
+        </span>
+        <div className="min-w-0">
+          <div className="font-bold">{t("الفرع")}</div>
+          <div className="text-sm text-muted">{isAdmin ? t("الكميات والرفوف والمبيعات تتبع الفرع المختار") : t("يحدده المدير")}</div>
+        </div>
+        {!isAdmin && <span className="chip ms-auto bg-sand">{branches ? branchLabel(mine, current?.name) : "…"}</span>}
+      </div>
+      {isAdmin && (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {(branches ?? []).map((b) => {
+            const on = b.whsno === mine;
+            return (
+              <button
+                key={b.whsno}
+                onClick={() => pick(b.whsno)}
+                disabled={busy}
+                aria-pressed={on}
+                className={`flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-start text-sm font-semibold transition disabled:opacity-60 ${
+                  on ? "border-clay bg-clay-soft text-clay-dark" : "border-line text-ink hover:border-clay/50"
+                }`}
+              >
+                <span className="min-w-0 truncate">{branchLabel(b.whsno, b.name)}</span>
+                {on && <Check size={16} className="shrink-0 text-clay" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {isAdmin && current && !current.has_sales && (
+        <p className="rounded-xl bg-amber-soft px-3 py-2 text-sm text-amber">{t("فواتير هذا الفرع غير متوفرة على جهاز المحل؛ تظهر الكميات فقط.")}</p>
+      )}
+    </div>
+  );
+}
+
 export default function ProfilePage() {
   const { profile, session, isAdmin, signOut } = useAuth();
   const { theme, setTheme, lang, setLang } = usePrefs();
@@ -81,6 +145,8 @@ export default function ProfilePage() {
       {/* settings */}
       <section className="space-y-4">
         <h2 className="px-1 text-lg font-bold">{t("الإعدادات")}</h2>
+
+        <BranchCard />
 
         <div className="card space-y-3">
           <div className="flex items-center gap-3">

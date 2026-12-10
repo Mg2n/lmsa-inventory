@@ -102,6 +102,21 @@ export const EN: Record<string, string> = {
   "الصلاحية": "Role",
   "مدير": "Admin",
   "موظف": "Staff",
+
+  // branches
+  "الفرع": "Branch",
+  "اختر الفرع": "Choose a branch",
+  "فرع {name}": "Branch of {name}",
+  "تم نقل الحساب إلى {b}": "Account moved to {b}",
+  "أُنشئ الحساب لكن لم يُحفظ الفرع. اختره من القائمة.": "Account created, but the branch wasn't saved. Choose it in the list.",
+  "أسماء الفروع": "Branch names",
+  "تظهر في الحسابات والإعدادات": "Shown in accounts and settings",
+  "تم حفظ اسم الفرع": "Branch name saved",
+  "الكميات والرفوف والمبيعات تتبع الفرع المختار": "Quantities, shelves and sales follow the branch you pick",
+  "يحدده المدير": "Set by the manager",
+  "فواتير هذا الفرع غير متوفرة على جهاز المحل؛ تظهر الكميات فقط.": "This branch's bills aren't on the store PC; only quantities are shown.",
+  "لا توجد فواتير لفرع {b} على جهاز المحل. الكميات فقط متوفرة.": "The store PC has no bills for {b}. Only quantities are available.",
+  "تغيير الفرع": "Change branch",
   "حول التطبيق": "About",
   "آخر مزامنة ناجحة": "Last successful sync",
   "تسجيل الخروج": "Sign out",
@@ -223,8 +238,8 @@ export const EN: Record<string, string> = {
   // check
   "امسح أو اكتب باركود / رقم صنف": "Scan or type a barcode / item no.",
   "التحقق من معادلة الكمية": "Verify the quantity formula",
-  "القيم هي مجموع صفوف ITEMSMASTER لكل مستودع، والمحسوبة تجمع مستودع المحل فقط (الصفوف الباهتة لا تُحسب). افتح نفس الصنف في سبارك تك، واكتب الكمية الظاهرة هناك للمقارنة. جرّب عدة أصناف قبل الاعتماد على الرقم.":
-    "Values are the sum of ITEMSMASTER rows per warehouse; the computed value counts the store warehouse only (faded rows are not counted). Open the same item in Spark Tech and type the quantity shown there to compare. Try several items before trusting the number.",
+  "القيم هي مجموع صفوف ITEMSMASTER لكل مستودع، والمحسوبة تجمع فرعك فقط (الصفوف الباهتة لا تُحسب). افتح نفس الصنف في سبارك تك، واكتب الكمية الظاهرة هناك للمقارنة. جرّب عدة أصناف قبل الاعتماد على الرقم.":
+    "Values are the sum of ITEMSMASTER rows per warehouse; the computed value counts your branch only (faded rows are not counted). Open the same item in Spark Tech and type the quantity shown there to compare. Try several items before trusting the number.",
   "غير موجود في سبارك تك": "Not found in Spark Tech",
   "المحسوبة": "Computed",
   "الظاهرة في سبارك تك": "Shown in Spark Tech",

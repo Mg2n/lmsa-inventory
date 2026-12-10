@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, ChevronLeft, ChevronRight, Clock, Package, Receipt, RotateCcw, TrendingUp, Undo2 } from "lucide-react";
-import { RequireStaff } from "@/components/AuthProvider";
+import { RequireStaff, useAuth } from "@/components/AuthProvider";
+import { NoSalesNote } from "@/components/NoSalesNote";
 import { Toast, useToast } from "@/components/ui";
 import { errorText, supabase } from "@/lib/supabase";
 import { businessToday, fmtPrice, fmtQty } from "@/lib/format";
@@ -55,15 +56,16 @@ function Daily() {
   const [rows, setRows] = useState<DayBranch[] | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+  const { profile } = useAuth();
 
   const load = useCallback(async () => {
     setBusy(true);
     const { data, error } = await supabase.rpc("sales_daily", { p_day: day });
     setBusy(false);
     if (error) return toast.show(errorText(error), "error");
-    setRows((data as DayBranch[]) ?? []);
+    setRows(((data as DayBranch[]) ?? []).filter((r) => r.whsno === profile?.whsno));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [day]);
+  }, [day, profile?.whsno]);
 
   useEffect(() => {
     load();
@@ -85,6 +87,7 @@ function Daily() {
   return (
     <div className="space-y-4">
       <Toast message={toast.message} tone={toast.tone} />
+      <NoSalesNote whsno={profile?.whsno ?? ""} />
       <div className="card flex flex-wrap items-center gap-3">
         <button className="btn-soft px-3" onClick={() => setDay(addDays(day, -1))} aria-label={t("اليوم السابق")}>
           <ChevronRight size={18} /> {t("السابق")}

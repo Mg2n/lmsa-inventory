@@ -64,7 +64,7 @@ export default function LocationsPage() {
       const [, a, s, b] = c.split("-");
       return { code: c, zone: z, aisle: a, shelf: s, bin: b ?? null, description: `منطقة ${z} · ممر ${Number(a)} · رف ${s.slice(1)}${b ? ` · خانة ${b.slice(1)}` : ""}` };
     });
-    const { error } = await supabase.from("locations").upsert(rows, { onConflict: "code", ignoreDuplicates: true });
+    const { error } = await supabase.from("locations").upsert(rows, { onConflict: "whsno,code", ignoreDuplicates: true });
     if (error) return toast.show(errorText(error), "error");
     toast.show(t("تم إنشاء {n} موقع", { n: rows.length }));
     reload();

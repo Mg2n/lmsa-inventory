@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AlertTriangle, Bell, Grip, LogOut, Moon, MoreHorizontal, ScanLine, Search, Settings, Sun, X } from "lucide-react";
+import { AlertTriangle, Bell, Grip, LogOut, Moon, MoreHorizontal, ScanLine, Search, Settings, Store, Sun, X } from "lucide-react";
 import { RequireStaff, useAuth } from "@/components/AuthProvider";
 import { Avatar, STALE_MINUTES, SyncBadge, useLastSync } from "@/components/ui";
 import { NAV, PROFILE_LINK, SCANNER_LINK, visibleNav, type NavItem } from "@/components/nav";
 import { minutesSince } from "@/lib/format";
+import { branchLabel, useBranches } from "@/lib/branches";
 import { supabase } from "@/lib/supabase";
 import { Assistant } from "@/components/Assistant";
 import { Logo } from "@/components/Logo";
@@ -68,6 +69,8 @@ function Shell({ children }: { children: React.ReactNode }) {
   const { isAdmin, profile, signOut } = useAuth();
   const sync = useLastSync();
   const alerts = useAlerts();
+  const { branches } = useBranches();
+  const branch = branches && profile ? branchLabel(profile.whsno, branches.find((b) => b.whsno === profile.whsno)?.name) : null;
   const [more, setMore] = useState(false);
   const [q, setQ] = useState("");
   const m = minutesSince(sync?.last_ok_at);
@@ -164,6 +167,11 @@ function Shell({ children }: { children: React.ReactNode }) {
       <header className="no-print sticky top-0 z-20 hidden items-center gap-4 border-b border-line bg-card/90 px-8 py-3.5 backdrop-blur lg:flex">
         <Sun size={20} className="text-amber" />
         <span className="font-medium">{t("مرحباً، {name}", { name: who })}!</span>
+        {branch && (
+          <Link href={PROFILE_LINK.href} className="chip whitespace-nowrap bg-sand text-ink" title={t("الفرع")}>
+            <Store size={14} className="text-clay" /> {branch}
+          </Link>
+        )}
         <form
           className="relative ms-auto w-full max-w-sm"
           onSubmit={(e) => {
@@ -188,7 +196,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           <Grip size={18} />
         </button>
         <div className="min-w-0 leading-tight">
-          <div className="eyebrow">{eyebrow}</div>
+          <div className="eyebrow truncate">{branch ?? eyebrow}</div>
           <div className="truncate text-lg font-semibold">{path === "/dashboard/" ? t("مرحباً، {name}", { name: who }) : current.label}</div>
         </div>
         <div className="ms-auto flex items-center gap-2">
